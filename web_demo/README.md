@@ -1,0 +1,33 @@
+# GuardLLM 独立 Demo
+
+在工具包根目录执行，与 HalluLLM 使用相同的启动形式：
+
+```bash
+bash setup.sh                 # 首次安装或补装依赖
+conda activate guardrail
+python web_demo/server.py
+```
+
+浏览器访问 `http://127.0.0.1:8766`。页面包含预设回放和实时模型；打开页面不加载模型，真实审计时按需加载。
+
+默认优先读取工具包根目录的 `config.local.json`，不存在时读取 `config.json`。也可指定完整配置：
+
+```bash
+python web_demo/server.py --config my-config.json
+```
+
+如需指定网页端口：
+
+```bash
+python web_demo/server.py --port 8780
+# 也可与配置文件同时使用
+python web_demo/server.py --config my-config.json --port 8780
+```
+
+此时访问 `http://127.0.0.1:8780`。`--port` 优先于配置文件和已保存的网页端口，仅本次启动生效，不改写配置文件，也不改变生成模型服务端口。端口范围为 1–65535，不能与生成模型服务端口相同。兼容入口 `python start.py --port 8780` 同样支持。
+
+配置文件和其中的模型相对路径以工具包根目录为基准，从其他工作目录使用脚本绝对路径启动时也相同。
+
+按 Ctrl+C 停止网页和它管理的模型进程。新入口复用原启动器，保留双 GPU 绑定、按需加载、空闲及主动释放、取消任务和退出清理。`python start.py` 继续作为兼容入口，Hub 和 systemd 的已有启动配置可以继续使用；两个入口不要在同一端口同时启动。
+
+完整操作见 [使用指南](../docs/usage.md)。
