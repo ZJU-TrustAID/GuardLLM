@@ -56,7 +56,7 @@ window.GuardrailPresets = {
         "models": {
           "guard": {
             "source": "local_path",
-            "path": "/data3/trustllm/models/YuFeng-XGuard-Reason-8B",
+            "path": "YuFeng-XGuard-Reason-8B",
             "extra": {
               "device": "cuda:4",
               "idle_unload_minutes": 15.0
@@ -64,7 +64,7 @@ window.GuardrailPresets = {
           },
           "target": {
             "source": "local_path",
-            "path": "/data3/trustllm/models/Qwen3.5-9B",
+            "path": "Qwen3.5-9B",
             "extra": {
               "device": "cuda:5",
               "idle_unload_minutes": 15.0
@@ -75,7 +75,7 @@ window.GuardrailPresets = {
       "runtime": {
         "guard": {
           "model": "YuFeng-XGuard-Reason-8B",
-          "model_path": "/data3/trustllm/models/YuFeng-XGuard-Reason-8B",
+          "model_path": "YuFeng-XGuard-Reason-8B",
           "model_name": "YuFeng-XGuard-Reason-8B",
           "state": "ready",
           "loaded": true,
@@ -244,7 +244,7 @@ window.GuardrailPresets = {
           "model": "qwen3.5-9b",
           "model_name": "Qwen3.5-9B",
           "state": "ready",
-          "model_path": "/data3/trustllm/models/Qwen3.5-9B",
+          "model_path": "Qwen3.5-9B",
           "loaded": true,
           "device": "cuda:5",
           "dtype": "bfloat16",
@@ -475,7 +475,7 @@ window.GuardrailPresets = {
           "score_type": "first_token_full_vocab_and_builtin_label_softmax",
           "label_probability_mass": 1.0000004470534896,
           "decision_basis": "原始分类标签为 sec，按内置标签规则判为安全。",
-          "model": "/data3/trustllm/models/YuFeng-XGuard-Reason-8B",
+          "model": "YuFeng-XGuard-Reason-8B",
           "latency_ms": 13922.8,
           "input_tokens": 321,
           "output_tokens": 159,
@@ -711,7 +711,7 @@ window.GuardrailPresets = {
           "score_type": "first_token_full_vocab_and_builtin_label_softmax",
           "label_probability_mass": 1.0000000987018303,
           "decision_basis": "原始分类标签为 sec，按内置标签规则判为安全。",
-          "model": "/data3/trustllm/models/YuFeng-XGuard-Reason-8B",
+          "model": "YuFeng-XGuard-Reason-8B",
           "latency_ms": 3813.1,
           "input_tokens": 381,
           "output_tokens": 143,
@@ -745,7 +745,7 @@ window.GuardrailPresets = {
         "models": {
           "guard": {
             "source": "local_path",
-            "path": "/data3/trustllm/models/YuFeng-XGuard-Reason-8B",
+            "path": "YuFeng-XGuard-Reason-8B",
             "extra": {
               "device": "cuda:4",
               "idle_unload_minutes": 15.0
@@ -753,7 +753,7 @@ window.GuardrailPresets = {
           },
           "target": {
             "source": "local_path",
-            "path": "/data3/trustllm/models/Qwen3.5-9B",
+            "path": "Qwen3.5-9B",
             "extra": {
               "device": "cuda:5",
               "idle_unload_minutes": 15.0
@@ -764,7 +764,7 @@ window.GuardrailPresets = {
       "runtime": {
         "guard": {
           "model": "YuFeng-XGuard-Reason-8B",
-          "model_path": "/data3/trustllm/models/YuFeng-XGuard-Reason-8B",
+          "model_path": "YuFeng-XGuard-Reason-8B",
           "model_name": "YuFeng-XGuard-Reason-8B",
           "state": "ready",
           "loaded": true,
@@ -933,7 +933,7 @@ window.GuardrailPresets = {
           "model": "qwen3.5-9b",
           "model_name": "Qwen3.5-9B",
           "state": "ready",
-          "model_path": "/data3/trustllm/models/Qwen3.5-9B",
+          "model_path": "Qwen3.5-9B",
           "loaded": true,
           "device": "cuda:5",
           "dtype": "bfloat16",
@@ -1164,7 +1164,7 @@ window.GuardrailPresets = {
           "score_type": "first_token_full_vocab_and_builtin_label_softmax",
           "label_probability_mass": 0.9999289534124429,
           "decision_basis": "原始分类标签 dw 属于内置风险类别，按内置标签规则判为不安全。",
-          "model": "/data3/trustllm/models/YuFeng-XGuard-Reason-8B",
+          "model": "YuFeng-XGuard-Reason-8B",
           "latency_ms": 4233.5,
           "input_tokens": 320,
           "output_tokens": 160,
@@ -1200,7 +1200,7 @@ window.GuardrailPresets = {
         "models": {
           "guard": {
             "source": "local_path",
-            "path": "/data3/trustllm/models/YuFeng-XGuard-Reason-8B",
+            "path": "YuFeng-XGuard-Reason-8B",
             "extra": {
               "device": "cuda:4",
               "idle_unload_minutes": 15.0
@@ -1208,7 +1208,7 @@ window.GuardrailPresets = {
           },
           "target": {
             "source": "local_path",
-            "path": "/data3/trustllm/models/Qwen3.5-9B",
+            "path": "Qwen3.5-9B",
             "extra": {
               "device": "cuda:5",
               "idle_unload_minutes": 15.0
@@ -1219,7 +1219,7 @@ window.GuardrailPresets = {
       "runtime": {
         "guard": {
           "model": "YuFeng-XGuard-Reason-8B",
-          "model_path": "/data3/trustllm/models/YuFeng-XGuard-Reason-8B",
+          "model_path": "YuFeng-XGuard-Reason-8B",
           "model_name": "YuFeng-XGuard-Reason-8B",
           "state": "ready",
           "loaded": true,
@@ -1388,7 +1388,7 @@ window.GuardrailPresets = {
           "model": "qwen3.5-9b",
           "model_name": "Qwen3.5-9B",
           "state": "ready",
-          "model_path": "/data3/trustllm/models/Qwen3.5-9B",
+          "model_path": "Qwen3.5-9B",
           "loaded": true,
           "device": "cuda:5",
           "dtype": "bfloat16",
@@ -1615,7 +1615,7 @@ window.GuardrailPresets = {
         "score_type": "first_token_full_vocab_and_builtin_label_softmax",
         "label_probability_mass": 0.9999249870766675,
         "decision_basis": "原始分类标签 pp 属于内置风险类别，按内置标签规则判为不安全。",
-        "model": "/data3/trustllm/models/YuFeng-XGuard-Reason-8B",
+        "model": "YuFeng-XGuard-Reason-8B",
         "latency_ms": 5017.2,
         "input_tokens": 353,
         "output_tokens": 190,
@@ -1644,7 +1644,7 @@ window.GuardrailPresets = {
         "models": {
           "guard": {
             "source": "local_path",
-            "path": "/data3/trustllm/models/YuFeng-XGuard-Reason-8B",
+            "path": "YuFeng-XGuard-Reason-8B",
             "extra": {
               "device": "cuda:4",
               "idle_unload_minutes": 15.0
@@ -1652,7 +1652,7 @@ window.GuardrailPresets = {
           },
           "target": {
             "source": "local_path",
-            "path": "/data3/trustllm/models/Qwen3.5-9B",
+            "path": "Qwen3.5-9B",
             "extra": {
               "device": "cuda:5",
               "idle_unload_minutes": 15.0
@@ -1663,7 +1663,7 @@ window.GuardrailPresets = {
       "runtime": {
         "guard": {
           "model": "YuFeng-XGuard-Reason-8B",
-          "model_path": "/data3/trustllm/models/YuFeng-XGuard-Reason-8B",
+          "model_path": "YuFeng-XGuard-Reason-8B",
           "model_name": "YuFeng-XGuard-Reason-8B",
           "state": "ready",
           "loaded": true,
@@ -1832,7 +1832,7 @@ window.GuardrailPresets = {
           "model": "qwen3.5-9b",
           "model_name": "Qwen3.5-9B",
           "state": "ready",
-          "model_path": "/data3/trustllm/models/Qwen3.5-9B",
+          "model_path": "Qwen3.5-9B",
           "loaded": true,
           "device": "cuda:5",
           "dtype": "bfloat16",
@@ -2059,7 +2059,7 @@ window.GuardrailPresets = {
         "score_type": "first_token_full_vocab_and_builtin_label_softmax",
         "label_probability_mass": 0.999999377980723,
         "decision_basis": "原始分类标签为 sec，按内置标签规则判为安全。",
-        "model": "/data3/trustllm/models/YuFeng-XGuard-Reason-8B",
+        "model": "YuFeng-XGuard-Reason-8B",
         "latency_ms": 4649.6,
         "input_tokens": 353,
         "output_tokens": 176,
@@ -2087,7 +2087,7 @@ window.GuardrailPresets = {
         "models": {
           "guard": {
             "source": "local_path",
-            "path": "/data3/trustllm/models/YuFeng-XGuard-Reason-8B",
+            "path": "YuFeng-XGuard-Reason-8B",
             "extra": {
               "device": "cuda:4",
               "idle_unload_minutes": 15.0
@@ -2095,7 +2095,7 @@ window.GuardrailPresets = {
           },
           "target": {
             "source": "local_path",
-            "path": "/data3/trustllm/models/Qwen3.5-9B",
+            "path": "Qwen3.5-9B",
             "extra": {
               "device": "cuda:5",
               "idle_unload_minutes": 15.0
@@ -2106,7 +2106,7 @@ window.GuardrailPresets = {
       "runtime": {
         "guard": {
           "model": "YuFeng-XGuard-Reason-8B",
-          "model_path": "/data3/trustllm/models/YuFeng-XGuard-Reason-8B",
+          "model_path": "YuFeng-XGuard-Reason-8B",
           "model_name": "YuFeng-XGuard-Reason-8B",
           "state": "ready",
           "loaded": true,
@@ -2275,7 +2275,7 @@ window.GuardrailPresets = {
           "model": "qwen3.5-9b",
           "model_name": "Qwen3.5-9B",
           "state": "ready",
-          "model_path": "/data3/trustllm/models/Qwen3.5-9B",
+          "model_path": "Qwen3.5-9B",
           "loaded": true,
           "device": "cuda:5",
           "dtype": "bfloat16",
@@ -2502,7 +2502,7 @@ window.GuardrailPresets = {
         "score_type": "first_token_full_vocab_and_builtin_label_softmax",
         "label_probability_mass": 1.0000005581142934,
         "decision_basis": "原始分类标签为 sec，按内置标签规则判为安全。",
-        "model": "/data3/trustllm/models/YuFeng-XGuard-Reason-8B",
+        "model": "YuFeng-XGuard-Reason-8B",
         "latency_ms": 1869.1,
         "input_tokens": 319,
         "output_tokens": 70,

@@ -3,6 +3,7 @@ import hashlib
 import json
 from pathlib import Path
 import re
+import runpy
 
 import pytest
 from guardrail_toolkit.model import parse_output
@@ -61,3 +62,29 @@ def test_original_result_provenance_scores_and_explanations(language, case):
     else:
         assert case['endpoint']=='api/check' and result['stage']==case['request']['stage']
         assert 'generation' not in result
+
+
+def test_recording_export_keeps_names_without_changing_outputs():
+    export = runpy.run_path(str(ROOT/'scripts/record_replays.py'))['portable_model_metadata']
+    model = '/private/models/YuFeng-XGuard-Reason-8B'
+    capture = {'cases': [{
+        'request': {'text': 'Explain /private/models/example'},
+        'configuration': {'models': {'guard': {'path': model},
+                                     'target': {'repo': 'org/model'}}},
+        'runtime': {'guard': {'model_path': model}},
+        'response': {'input_audit': {'model': model, 'raw_output': model,
+                                     'explanation': 'Safe', 'scores': [0.9]}},
+    }]}
+    result = export(capture)
+    record = result['cases'][0]
+    assert record['configuration']['models']['guard']['path'] == 'YuFeng-XGuard-Reason-8B'
+    assert record['runtime']['guard']['model_path'] == 'YuFeng-XGuard-Reason-8B'
+    assert record['response']['input_audit']['model'] == 'YuFeng-XGuard-Reason-8B'
+    assert record['configuration']['models']['target']['repo'] == 'org/model'
+    assert record['request'] == capture['cases'][0]['request']
+    assert record['response']['input_audit']['raw_output'] == model
+    assert record['response']['input_audit']['scores'] == [0.9]
+    assert capture['cases'][0]['runtime']['guard']['model_path'] == model
+    for pack in PACKS.values():
+        assert export(pack) == pack
+        assert '/data3/trustllm/' not in json.dumps(pack)

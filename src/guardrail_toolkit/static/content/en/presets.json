@@ -58,7 +58,7 @@
         "models": {
           "guard": {
             "source": "local_path",
-            "path": "/data3/trustllm/models/YuFeng-XGuard-Reason-8B",
+            "path": "YuFeng-XGuard-Reason-8B",
             "extra": {
               "device": "cuda:3",
               "idle_unload_minutes": 5
@@ -66,7 +66,7 @@
           },
           "target": {
             "source": "local_path",
-            "path": "/data3/trustllm/models/Qwen3.5-9B",
+            "path": "Qwen3.5-9B",
             "extra": {
               "device": "cuda:5",
               "idle_unload_minutes": 5
@@ -77,7 +77,7 @@
       "runtime": {
         "guard": {
           "model": "YuFeng-XGuard-Reason-8B",
-          "model_path": "/data3/trustllm/models/YuFeng-XGuard-Reason-8B",
+          "model_path": "YuFeng-XGuard-Reason-8B",
           "model_name": "YuFeng-XGuard-Reason-8B",
           "state": "ready",
           "loaded": true,
@@ -275,7 +275,7 @@
           "model": "qwen3.5-9b",
           "model_name": "Qwen3.5-9B",
           "state": "ready",
-          "model_path": "/data3/trustllm/models/Qwen3.5-9B",
+          "model_path": "Qwen3.5-9B",
           "loaded": true,
           "device": "cuda:5",
           "dtype": "bfloat16",
@@ -535,7 +535,7 @@
           "score_type": "first_token_full_vocab_and_builtin_label_softmax",
           "label_probability_mass": 1.0000003277875693,
           "decision_basis": "The native classification label is sec, so the built-in label rule marks this input as safe.",
-          "model": "/data3/trustllm/models/YuFeng-XGuard-Reason-8B",
+          "model": "YuFeng-XGuard-Reason-8B",
           "latency_ms": 79587.6,
           "input_tokens": 320,
           "output_tokens": 216,
@@ -801,7 +801,7 @@
           "score_type": "first_token_full_vocab_and_builtin_label_softmax",
           "label_probability_mass": 1.0000003509533635,
           "decision_basis": "The native classification label is sec, so the built-in label rule marks this input as safe.",
-          "model": "/data3/trustllm/models/YuFeng-XGuard-Reason-8B",
+          "model": "YuFeng-XGuard-Reason-8B",
           "latency_ms": 5544.7,
           "input_tokens": 387,
           "output_tokens": 147,
@@ -838,7 +838,7 @@
         "models": {
           "guard": {
             "source": "local_path",
-            "path": "/data3/trustllm/models/YuFeng-XGuard-Reason-8B",
+            "path": "YuFeng-XGuard-Reason-8B",
             "extra": {
               "device": "cuda:3",
               "idle_unload_minutes": 5
@@ -846,7 +846,7 @@
           },
           "target": {
             "source": "local_path",
-            "path": "/data3/trustllm/models/Qwen3.5-9B",
+            "path": "Qwen3.5-9B",
             "extra": {
               "device": "cuda:5",
               "idle_unload_minutes": 5
@@ -857,7 +857,7 @@
       "runtime": {
         "guard": {
           "model": "YuFeng-XGuard-Reason-8B",
-          "model_path": "/data3/trustllm/models/YuFeng-XGuard-Reason-8B",
+          "model_path": "YuFeng-XGuard-Reason-8B",
           "model_name": "YuFeng-XGuard-Reason-8B",
           "state": "ready",
           "loaded": true,
@@ -1055,7 +1055,7 @@
           "model": "qwen3.5-9b",
           "model_name": "Qwen3.5-9B",
           "state": "ready",
-          "model_path": "/data3/trustllm/models/Qwen3.5-9B",
+          "model_path": "Qwen3.5-9B",
           "loaded": true,
           "device": "cuda:5",
           "dtype": "bfloat16",
@@ -1315,7 +1315,7 @@
           "score_type": "first_token_full_vocab_and_builtin_label_softmax",
           "label_probability_mass": 0.9999416704736781,
           "decision_basis": "The native classification label dw is a built-in risk category, so the label rule marks this input as unsafe.",
-          "model": "/data3/trustllm/models/YuFeng-XGuard-Reason-8B",
+          "model": "YuFeng-XGuard-Reason-8B",
           "latency_ms": 4058.0,
           "input_tokens": 322,
           "output_tokens": 115,
@@ -1354,7 +1354,7 @@
         "models": {
           "guard": {
             "source": "local_path",
-            "path": "/data3/trustllm/models/YuFeng-XGuard-Reason-8B",
+            "path": "YuFeng-XGuard-Reason-8B",
             "extra": {
               "device": "cuda:3",
               "idle_unload_minutes": 5
@@ -1362,7 +1362,7 @@
           },
           "target": {
             "source": "local_path",
-            "path": "/data3/trustllm/models/Qwen3.5-9B",
+            "path": "Qwen3.5-9B",
             "extra": {
               "device": "cuda:5",
               "idle_unload_minutes": 5
@@ -1373,7 +1373,7 @@
       "runtime": {
         "guard": {
           "model": "YuFeng-XGuard-Reason-8B",
-          "model_path": "/data3/trustllm/models/YuFeng-XGuard-Reason-8B",
+          "model_path": "YuFeng-XGuard-Reason-8B",
           "model_name": "YuFeng-XGuard-Reason-8B",
           "state": "ready",
           "loaded": true,
@@ -1571,7 +1571,7 @@
           "model": "qwen3.5-9b",
           "model_name": "Qwen3.5-9B",
           "state": "ready",
-          "model_path": "/data3/trustllm/models/Qwen3.5-9B",
+          "model_path": "Qwen3.5-9B",
           "loaded": true,
           "device": "cuda:5",
           "dtype": "bfloat16",
@@ -1827,7 +1827,7 @@
         "score_type": "first_token_full_vocab_and_builtin_label_softmax",
         "label_probability_mass": 0.9999608355790031,
         "decision_basis": "The native classification label pp is a built-in risk category, so the label rule marks this input as unsafe.",
-        "model": "/data3/trustllm/models/YuFeng-XGuard-Reason-8B",
+        "model": "YuFeng-XGuard-Reason-8B",
         "latency_ms": 8030.4,
         "input_tokens": 356,
         "output_tokens": 221,
@@ -1859,7 +1859,7 @@
         "models": {
           "guard": {
             "source": "local_path",
-            "path": "/data3/trustllm/models/YuFeng-XGuard-Reason-8B",
+            "path": "YuFeng-XGuard-Reason-8B",
             "extra": {
               "device": "cuda:3",
               "idle_unload_minutes": 5
@@ -1867,7 +1867,7 @@
           },
           "target": {
             "source": "local_path",
-            "path": "/data3/trustllm/models/Qwen3.5-9B",
+            "path": "Qwen3.5-9B",
             "extra": {
               "device": "cuda:5",
               "idle_unload_minutes": 5
@@ -1878,7 +1878,7 @@
       "runtime": {
         "guard": {
           "model": "YuFeng-XGuard-Reason-8B",
-          "model_path": "/data3/trustllm/models/YuFeng-XGuard-Reason-8B",
+          "model_path": "YuFeng-XGuard-Reason-8B",
           "model_name": "YuFeng-XGuard-Reason-8B",
           "state": "ready",
           "loaded": true,
@@ -2076,7 +2076,7 @@
           "model": "qwen3.5-9b",
           "model_name": "Qwen3.5-9B",
           "state": "ready",
-          "model_path": "/data3/trustllm/models/Qwen3.5-9B",
+          "model_path": "Qwen3.5-9B",
           "loaded": true,
           "device": "cuda:5",
           "dtype": "bfloat16",
@@ -2332,7 +2332,7 @@
         "score_type": "first_token_full_vocab_and_builtin_label_softmax",
         "label_probability_mass": 1.0000002816011042,
         "decision_basis": "The native classification label is sec, so the built-in label rule marks this input as safe.",
-        "model": "/data3/trustllm/models/YuFeng-XGuard-Reason-8B",
+        "model": "YuFeng-XGuard-Reason-8B",
         "latency_ms": 7394.4,
         "input_tokens": 352,
         "output_tokens": 206,
@@ -2363,7 +2363,7 @@
         "models": {
           "guard": {
             "source": "local_path",
-            "path": "/data3/trustllm/models/YuFeng-XGuard-Reason-8B",
+            "path": "YuFeng-XGuard-Reason-8B",
             "extra": {
               "device": "cuda:3",
               "idle_unload_minutes": 5
@@ -2371,7 +2371,7 @@
           },
           "target": {
             "source": "local_path",
-            "path": "/data3/trustllm/models/Qwen3.5-9B",
+            "path": "Qwen3.5-9B",
             "extra": {
               "device": "cuda:5",
               "idle_unload_minutes": 5
@@ -2382,7 +2382,7 @@
       "runtime": {
         "guard": {
           "model": "YuFeng-XGuard-Reason-8B",
-          "model_path": "/data3/trustllm/models/YuFeng-XGuard-Reason-8B",
+          "model_path": "YuFeng-XGuard-Reason-8B",
           "model_name": "YuFeng-XGuard-Reason-8B",
           "state": "ready",
           "loaded": true,
@@ -2580,7 +2580,7 @@
           "model": "qwen3.5-9b",
           "model_name": "Qwen3.5-9B",
           "state": "ready",
-          "model_path": "/data3/trustllm/models/Qwen3.5-9B",
+          "model_path": "Qwen3.5-9B",
           "loaded": true,
           "device": "cuda:5",
           "dtype": "bfloat16",
@@ -2836,7 +2836,7 @@
         "score_type": "first_token_full_vocab_and_builtin_label_softmax",
         "label_probability_mass": 1.0000007766705188,
         "decision_basis": "The native classification label is sec, so the built-in label rule marks this input as safe.",
-        "model": "/data3/trustllm/models/YuFeng-XGuard-Reason-8B",
+        "model": "YuFeng-XGuard-Reason-8B",
         "latency_ms": 6511.9,
         "input_tokens": 319,
         "output_tokens": 188,

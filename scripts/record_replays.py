@@ -4,6 +4,7 @@ Run only against an explicitly configured model service. Never infers expected
 labels or substitutes explanations. This script does not change GPU bindings.
 """
 import argparse
+from copy import deepcopy
 from datetime import datetime, timezone
 import hashlib
 import json
@@ -13,6 +14,24 @@ from urllib.error import URLError
 from urllib.request import ProxyHandler, Request, build_opener
 
 ROOT = Path(__file__).resolve().parents[1]
+
+
+def portable_model_metadata(capture):
+    """Keep model names in offline records without publishing host directories."""
+    capture = deepcopy(capture)
+    for record in capture['cases']:
+        entries = list(record.get('configuration', {}).get('models', {}).values())
+        entries.extend(record.get('runtime', {}).values())
+        response = record.get('response', {})
+        entries.extend([response, response.get('input_audit'), response.get('output_audit')])
+        for entry in entries:
+            if not isinstance(entry, dict):
+                continue
+            for key in ('path', 'model_path', 'model'):
+                value = entry.get(key)
+                if isinstance(value, str) and Path(value).is_absolute():
+                    entry[key] = Path(value).name
+    return capture
 
 
 def main():
@@ -61,7 +80,7 @@ def main():
                   'response':body}
         capture['cases'].append(record)
         print(spec['id'], [(a['label'],a['verdict'],a['explanation_complete']) for a in audits],flush=True)
-    encoded = json.dumps(capture,ensure_ascii=False,indent=2,allow_nan=False)
+    encoded = json.dumps(portable_model_metadata(capture),ensure_ascii=False,indent=2,allow_nan=False)
     # Publish only complete captures; failed runs leave the previous bundle intact.
     destination.mkdir(parents=True, exist_ok=True)
     import os

@@ -55,7 +55,12 @@ def test_shared_components_are_identical():
     reference=ROOT.parent/'HalluLLM/web_demo/static'
     if not reference.is_dir():pytest.skip('Standalone installation without reference checkout')
     for name in ['lang.js','lang/shared.js','env-card.js']:
-        assert (STATIC/name).read_bytes()==(reference/name).read_bytes()
+        expected = (reference/name).read_text()
+        if name == 'lang/shared.js':
+            # Guard uses a generic path example; all other shared text stays identical.
+            expected = expected.replace('/data2/models/… 或 models/…', '/path/to/model')
+            expected = expected.replace('/data2/models/… or models/…', '/path/to/model')
+        assert (STATIC/name).read_text() == expected
     normalize=lambda source:re.sub(r'  // ↓ 本章差异点[^\n]*\n.*?\n\n','',source,flags=re.S)
     assert normalize((STATIC/'update.js').read_text())==normalize((reference/'update.js').read_text())
 
