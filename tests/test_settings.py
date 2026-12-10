@@ -98,8 +98,12 @@ def test_auto_resolution_is_lightweight_and_prefers_distinct_cards(monkeypatch):
 
 
 def test_template_is_copied_without_style_changes():
-    root=Path(__file__).resolve().parents[2]
-    assert (root/'guardrail_toolkit/src/guardrail_toolkit/static/env-card.js').read_bytes()==(root/'HalluLLM/web_demo/static/env-card.js').read_bytes()
+    toolkit=Path(__file__).resolve().parents[1]
+    reference=toolkit.parent/'HalluLLM/web_demo/static/env-card.js'
+    if not reference.is_file():
+        pytest.skip('Standalone installation without reference checkout')
+    expected = reference.read_text().replace('if (embedded) {', 'if (embedded && cfg.syncHub !== false) {')
+    assert (toolkit/'src/guardrail_toolkit/static/env-card.js').read_text() == expected
 
 
 def test_hub_yaml_adapter_honors_each_role_device(tmp_path, config, monkeypatch):

@@ -39,7 +39,10 @@ class Guardrail:
             raise ValueError('gpu_memory_utilization must be between 0 and 1')
         if target_port is not None and (type(target_port) is not int or not 1 <= target_port <= 65535):
             raise ValueError('target_port must be between 1 and 65535')
-        self.guard_model, self.target_model = guard_model, target_model
+        from .model_source import resolve_model_source
+        # Freeze local paths now: lazy model loading may happen after a chdir().
+        self.guard_model = resolve_model_source(guard_model)
+        self.target_model = resolve_model_source(target_model) if target_model else target_model
         self.guard_device, self.target_device = guard_device, target_device
         self.dtype, self.seed, self.max_input_tokens = dtype, seed, max_input_tokens
         self.target_url, self.target_served_name = target_url, target_served_name

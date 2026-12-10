@@ -210,7 +210,7 @@
      同时防抖触发 onChange 自动同步本章后端（折叠等纯 UI 操作不触发同步）。 */
   function persist(skipSync) {
     writeJSON(storeKey(), { env: state.env, roles: state.roles, collapsed: state.collapsed });
-    if (embedded) {
+    if (embedded && cfg.syncHub !== false) {
       writeJSON(hubEnvKey(), { env: Object.assign({}, state.env), roles: state.roles });
       try {
         window.parent.postMessage({ type: "trustllm-hub-env", common: Object.assign({}, state.env), models: collectModels() }, "*");

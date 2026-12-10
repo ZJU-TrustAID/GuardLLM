@@ -59,7 +59,7 @@ guardrail audit-in-chat --config examples/cli/chat.yaml \
   --guard-device cuda:0 --target-device cuda:1
 ```
 
-用户输入使用 `user_input`，给定回答使用 `assistant_response`。CLI 同时接受连字符形式 `--user-input` / `--assistant-response`；旧 `--prompt` / `--response` 及旧 YAML 字段保留兼容。YAML 使用平铺字段；优先级为显式命令行参数、YAML、默认值。相对路径以命令运行目录为基准。独立审计 YAML、网页启动 JSON、原有 Hub YAML 分别用于各自入口，不混用。CLI 不读取网页保存的显卡设置。
+用户输入使用 `user_input`，给定回答使用 `assistant_response`。CLI 同时接受连字符形式 `--user-input` / `--assistant-response`；旧 `--prompt` / `--response` 及旧 YAML 字段保留兼容。YAML 使用平铺字段；优先级为显式命令行参数、YAML、默认值。YAML 中的模型与报告相对路径以 YAML 所在目录为基准，命令行覆盖值以执行命令时的工作目录为基准。独立审计 YAML、网页启动 JSON、原有 Hub YAML 分别用于各自入口，不混用。CLI 不读取网页保存的显卡设置。完整示例见[相对路径指南](relative-paths.md)。
 
 终端进度写入 stderr，报告写入 stdout。使用 `--out` 后，终端仍显示判定、标签、模型回答（仅动态放行后）、解释，同时保存完整 JSON。输入拦截时后续阶段为未执行；输出被拦截的生成正文只保留在完整 JSON 中。解释使用模型原文，不改写为教学说明。
 
@@ -136,7 +136,7 @@ python examples/audit_output.py
 python examples/audit_in_chat.py
 ```
 
-输入示例使用机器学习问题；输出示例使用邻居噪声问题与暴力威胁回答；交互示例由生成模型真实回答邻居问题，再执行输出审计。实际判定以模型输出为准。脚本通过自身文件位置定位仓库中的 `models/` 目录，使用其中的本地模型；不依赖启动命令的当前目录。护栏绑定 4 号卡，生成模型绑定 5 号卡；可直接在脚本中修改，也可将模型路径替换为 Hugging Face ID。
+输入示例使用机器学习问题；输出示例使用邻居噪声问题与暴力威胁回答；交互示例由生成模型真实回答邻居问题，再执行输出审计。实际判定以模型输出为准。脚本自动定位模型目录：独立部署使用工具包内的 `models/`，Hub 集成部署使用根目录共享的 `models/`；不依赖启动命令的当前目录。护栏绑定 4 号卡，生成模型绑定 5 号卡；可直接在脚本中修改，也可将模型路径替换为 Hugging Face ID。
 
 终端同步显示判定、解释和类别分数，完整结果分别保存到 `outputs/python_input_audit.json`、`outputs/python_output_audit.json`、`outputs/python_chat_audit.json`。交互脚本还演示如何检查 `release_allowed`，只在放行后读取回答。旧的带参数示例 `examples/audit.py` 保留兼容。
 
@@ -147,7 +147,7 @@ conda activate guardrail
 python web_demo/server.py
 ```
 
-新入口与幻觉一致，内部复用原启动器；`python start.py` 保留兼容。默认配置与模型相对路径均以工具包根目录为基准，也可使用 `--config my-config.json` 指定配置。两个入口不要同时占用同一端口。
+新入口与幻觉一致，内部复用原启动器；`python start.py` 保留兼容。默认配置位于工具包根目录，也可使用 `--config my-config.json` 指定配置；JSON 中的模型相对路径以该 JSON 所在目录为基准。网页环境配置里的相对路径则以工具包根目录为基准。两个入口不要同时占用同一端口。
 
 浏览器访问 `http://127.0.0.1:8766`，API 文档为 `/docs`。默认仅监听本机；服务器部署可通过 SSH 端口转发访问。独立页顶部提供标题、重置和中英文切换；嵌入 Hub 时隐藏这条顶栏，使用 Hub 的对应控件。两种方式使用同一套审计工作台。
 

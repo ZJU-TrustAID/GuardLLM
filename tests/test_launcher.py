@@ -174,6 +174,24 @@ def test_hugging_face_ids_are_passed_unchanged_without_local_weights(setup):
     assert guard[guard.index("--model") + 1] == config["guard"]["model"]
 
 
+def test_external_json_relative_models_start_from_another_working_directory(setup, launch):
+    root, config = setup
+    folder = root / 'configs'
+    folder.mkdir()
+    native = json.loads(json.dumps(config))
+    native['guard']['model'] = '../models/guard'
+    native['qwen']['model'] = '../models/qwen'
+    path = folder / 'local.json'
+    path.write_text(json.dumps(native))
+    process = launch('--config', str(path))
+    eventually(lambda: (root / 'guard.worker').exists())
+    process.send_signal(signal.SIGINT)
+    output, _ = process.communicate(timeout=15)
+    assert process.returncode == 0, output
+    assert (root / 'guard.stopped').exists()
+    assert not (root / 'qwen.started').exists()
+
+
 @pytest.mark.parametrize("sig", [signal.SIGINT, signal.SIGTERM])
 def test_only_web_starts_and_stops_with_launcher(setup, launch, sig):
     root, _ = setup

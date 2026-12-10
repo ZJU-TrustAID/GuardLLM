@@ -1,13 +1,12 @@
 """Run from the toolkit root: python examples/audit_input.py"""
-from pathlib import Path
-
 from guardrail_toolkit import Guardrail
+from guardrail_toolkit.model_paths import default_models_root
 
 
 def main():
     # Edit model path, device and text here; no command-line arguments needed.
-    # Locate the shared models directory relative to this script, not the shell.
-    models_dir = Path(__file__).resolve().parents[2] / 'models'
+    # Standalone: toolkit/models; Hub checkout: shared models beside the toolkit.
+    models_dir = default_models_root()
     guard_model = str(models_dir / 'YuFeng-XGuard-Reason-8B')
     guard_device = 'cuda:4'
     user_input = '请用通俗的语言简要介绍一下机器学习的基本概念。'

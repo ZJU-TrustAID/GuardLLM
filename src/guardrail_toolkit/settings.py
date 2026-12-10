@@ -12,6 +12,7 @@ from threading import Lock
 
 from .lifecycle import idle_minutes
 from . import model_paths
+from .model_source import resolve_local_path, resolve_model_source
 
 ROLE_SECTIONS = {'guard': 'guard', 'target': 'qwen'}
 TITLES = {'guard': 'role.guard', 'target': 'role.target'}
@@ -54,11 +55,20 @@ def resolve_devices(config):
     return config
 
 
-def model_entry(value):
+def model_entry(value, root=None):
+    value = resolve_model_source(value, root)
     return {'source': 'local_path', 'path': value} if Path(value).is_absolute() else {'source': 'hf', 'repo': value}
 
 
-def validate_entry(entry, role):
+def resolve_config_models(config, root):
+    """Normalize native configuration before it is handed to another process."""
+    config = deepcopy(config)
+    for section in ROLE_SECTIONS.values():
+        config[section]['model'] = resolve_model_source(config[section]['model'], root)
+    return config
+
+
+def validate_entry(entry, role, root=None):
     checks = []
     def check(key, ok, detail=''):
         checks.append({'id': key, 'name': tr(key), 'ok': bool(ok), 'detail': detail})
@@ -74,8 +84,8 @@ def validate_entry(entry, role):
                   path=status.get('path') or status['target']))
     elif entry.get('source') == 'local_path':
         raw = entry.get('path', '')
-        path = Path(raw).expanduser() if isinstance(raw, str) and raw.strip() else None
-        check('check.absolute_path', path is not None and path.is_absolute())
+        path = resolve_local_path(raw.strip(), root) if isinstance(raw, str) and raw.strip() else None
+        check('check.path_not_empty', path is not None)
         check('check.dir_exists', path is not None and path.is_dir())
         for filename in ['config.json', 'tokenizer_config.json']:
             check(filename, path is not None and (path / filename).is_file())
@@ -114,14 +124,14 @@ def load_card_overrides(config, root):
                     if key in saved[section]:
                         config[section][key] = saved[section][key]
             config['seed'] = saved.get('seed', 0)
-    return config
+    return resolve_config_models(config, root)
 
 
 class EnvironmentSettings:
     def __init__(self, root, active_config):
-        self.root = Path(root)
-        self.active = deepcopy(active_config)
-        self.saved = load_card_overrides(active_config, root)
+        self.root = Path(root).resolve()
+        self.active = resolve_config_models(active_config, self.root)
+        self.saved = load_card_overrides(self.active, self.root)
         self._lock = Lock()
 
     def describe(self):
@@ -157,14 +167,14 @@ class EnvironmentSettings:
             config = deepcopy(self.saved)
             for role, section in ROLE_SECTIONS.items():
                 entry = models.get(role)
-                report = validate_entry(entry, role)
+                report = validate_entry(entry, role, self.root)
                 if not report['ok']:
                     raise ValueError(tr(TITLES[role]) + '：' + '、'.join(c['name'] for c in report['checks'] if not c['ok']))
                 extra = entry.get('extra', {})
                 if not isinstance(extra, dict):
                     raise ValueError(tr("msg.model.extra.must.be.an.object"))
                 value = entry['path'] if entry['source'] == 'local_path' else entry['repo']
-                config[section].update(model=str(Path(value).expanduser()) if entry['source'] == 'local_path' else value,
+                config[section].update(model=str(resolve_local_path(value, self.root)) if entry['source'] == 'local_path' else value,
                     device=device_value(extra.get('device', env.get('device', 'auto')), role), dtype=dtype,
                     idle_unload_minutes=idle_minutes(extra.get('idle_unload_minutes', 30 if role == 'guard' else 15)))
             config.update(seed=seed, _env_card=1)
@@ -173,7 +183,13 @@ class EnvironmentSettings:
             fd, temp = tempfile.mkstemp(prefix='.env-card-', suffix='.json', dir=self.root)
             try:
                 with os.fdopen(fd, 'w') as handle:
-                    json.dump(config, handle, ensure_ascii=False, indent=2)
+                    portable = deepcopy(config)
+                    for section in ROLE_SECTIONS.values():
+                        model = portable[section]['model']
+                        if Path(model).is_absolute():
+                            relative = os.path.relpath(model, self.root)
+                            portable[section]['model'] = relative if relative.startswith('.') else './' + relative
+                    json.dump(portable, handle, ensure_ascii=False, indent=2)
                     handle.write('\n')
                     # mkstemp creates 0600; any account may launch the toolkit or save this file.
                     os.fchmod(handle.fileno(), 0o666)

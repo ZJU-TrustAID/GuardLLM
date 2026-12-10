@@ -1,7 +1,6 @@
 """Run from the toolkit root: python examples/audit_in_chat.py"""
-from pathlib import Path
-
 from guardrail_toolkit import Guardrail
+from guardrail_toolkit.model_paths import default_models_root
 
 
 def show_progress(event):
@@ -17,8 +16,8 @@ def show_progress(event):
 
 def main():
     # Each model has its own physical GPU. No web demo or external service needed.
-    # Locate the shared models directory relative to this script, not the shell.
-    models_dir = Path(__file__).resolve().parents[2] / 'models'
+    # Standalone: toolkit/models; Hub checkout: shared models beside the toolkit.
+    models_dir = default_models_root()
     guard_model = str(models_dir / 'YuFeng-XGuard-Reason-8B')
     target_model = str(models_dir / 'Qwen3.5-9B')
     guard_device = 'cuda:4'

@@ -57,9 +57,14 @@ def test_shared_components_are_identical():
     for name in ['lang.js','lang/shared.js','env-card.js']:
         expected = (reference/name).read_text()
         if name == 'lang/shared.js':
-            # Guard uses a generic path example; all other shared text stays identical.
-            expected = expected.replace('/data2/models/… 或 models/…', '/path/to/model')
-            expected = expected.replace('/data2/models/… or models/…', '/path/to/model')
+            # Guard supports toolkit-relative paths; other shared text stays identical.
+            expected = expected.replace('/data2/models/… 或 models/…', './models/<model>')
+            expected = expected.replace('/data2/models/… or models/…', './models/<model>')
+            expected = expected.replace('本地模型目录（绝对路径）', '本地模型目录（相对工具包根目录，或绝对路径）')
+            expected = expected.replace('Local Model Directory (Absolute Path)',
+                                        'Local Model Directory (Relative to Toolkit Root, or Absolute)')
+        if name == 'env-card.js':
+            expected = expected.replace('if (embedded) {', 'if (embedded && cfg.syncHub !== false) {')
         assert (STATIC/name).read_text() == expected
     normalize=lambda source:re.sub(r'  // ↓ 本章差异点[^\n]*\n.*?\n\n','',source,flags=re.S)
     assert normalize((STATIC/'update.js').read_text())==normalize((reference/'update.js').read_text())

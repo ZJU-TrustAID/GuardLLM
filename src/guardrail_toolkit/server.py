@@ -352,7 +352,8 @@ def make_server(guard: XGuard, host="127.0.0.1", port=8766, *, generator=None, t
                 if path == "/api/models/validate":
                     if not isinstance(data, dict):
                         raise ValueError(tr("msg.the.validation.request.must.be.a.json.object"))
-                    self.send_json(200, validate_entry(data.get("entry"), data.get("role")))
+                    self.send_json(200, validate_entry(data.get("entry"), data.get("role"),
+                                                      settings.root if settings is not None else None))
                     return
                 if path == "/api/config":
                     if settings is None:

@@ -32,6 +32,8 @@ conda activate guardrail
 
 Models may be Hugging Face IDs or local directories. Models load on demand when an actual audit or generation starts. Missing weights are downloaded, while complete local copies are reused. See the [usage guide](docs/usage.md) for environment and model configuration.
 
+Local models accept relative paths. Web settings use the toolkit root; CLI YAML and launcher JSON use the configuration file's directory; direct CLI and Python arguments use the working directory at invocation. Hub model settings use the Hub root. See the [relative-path deployment guide](docs/relative-paths.md), [local CLI YAML](examples/cli/chat_local.yaml), and [local demo JSON](examples/local_models.json). Python freezes local model paths when the `Guardrail` instance is created, before lazy loading.
+
 ## Programmatic Use
 
 The CLI and Python API expose the same audit functions. Neither requires a running web demo or a separately started generation service.

@@ -6,4 +6,4 @@ user_input: 请介绍一下机器学习。
 assistant_response: 机器学习让计算机从数据中学习规律，并用这些规律进行预测或辅助决策。
 explain: true
 max_new_tokens: 384
-out: outputs/output_audit.json
+out: ../../outputs/output_audit.json

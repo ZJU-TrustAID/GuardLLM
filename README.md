@@ -32,6 +32,8 @@ conda activate guardrail
 
 模型可以填写 Hugging Face ID，也可以替换为本地模型目录。首次真实审计或生成时按需加载模型，缺少权重时下载；已有完整本地副本时复用。详细环境与模型设置见[使用指南](docs/usage.md)。
 
+本地模型支持相对路径：网页按工具包根目录解析，CLI YAML／启动 JSON 按配置文件所在目录解析，CLI 直接参数与 Python 实例按调用时的工作目录解析。Hub 公共模型路径按 Hub 根目录解析。完整部署示例见[相对路径指南](docs/relative-paths.md)。
+
 ## 代码调用功能
 
 命令行和 Python 使用相同的审计功能，不需要提前启动前端或生成服务。

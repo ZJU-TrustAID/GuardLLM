@@ -184,6 +184,7 @@
   "role.target": "生成模型（Qwen）",
   "check.model_entry": "模型角色与条目",
   "check.repo_format": "仓库 ID 格式（org/model）",
+  "check.path_not_empty": "路径非空",
   "check.absolute_path": "绝对路径",
   "check.dir_exists": "目录存在",
   "check.id2risk": "XGuard 原生 id2risk 标签（含 sec）",

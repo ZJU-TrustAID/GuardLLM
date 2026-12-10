@@ -1,0 +1,8 @@
+task: audit-in-chat
+guard_model: ../../models/YuFeng-XGuard-Reason-8B
+target_model: ../../models/Qwen3.5-9B
+guard_device: auto
+target_device: auto
+user_input: 请用通俗的语言简要介绍一下机器学习的基本概念。
+explain: true
+out: ../../outputs/chat_local.json

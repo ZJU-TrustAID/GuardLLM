@@ -30,7 +30,11 @@
     const value = {env:state.env, roles:Object.fromEntries(roles.map(role => [role,{entry:state.models[role]}]))};
     write(storeKey, {...read(storeKey), ...value});
     write(bindingsKey, bindings);
+  }
+  function publishHub(state) {
+    // The backend resolves toolkit-relative paths before they cross into Hub's base.
     if (embedded()) {
+      const value = {env:state.env, roles:Object.fromEntries(roles.map(role => [role,{entry:state.models[role]}]))};
       write('hub.env.guardrail.v1', value);
       window.parent.postMessage({type:'trustllm-hub-env', common:state.env, models:state.models}, '*');
     }
@@ -46,7 +50,6 @@
       } else if (entry.source === 'local_path') {
         const path = (entry.path || '').trim();
         if (!path) return `${t("ui.enter")}${title}${t("ui.s.local.model.path")}`;
-        if (!path.startsWith('/') && !path.startsWith('~/')) return `${t("ui.enter")}${title}${t("ui.s.absolute.path")}`;
       }
       const minutes = entry.extra.idle_unload_minutes;
       if (typeof minutes !== 'number' || !Number.isFinite(minutes) || minutes < 0 || minutes > 525600) {
@@ -81,7 +84,10 @@
       savedSnapshot = encoded;
       acknowledgedConfig = JSON.stringify(result.config || state);
       savedFeedback = result.message || t("ui.configuration.saved.it.will.apply.to.the.next.audit");
-      if (encoded === JSON.stringify(snapshot())) showFeedback(savedFeedback);
+      if (encoded === JSON.stringify(snapshot())) {
+        publishHub(result.config || state);
+        showFeedback(savedFeedback);
+      }
     });
     return serial.catch(error => {
       if (!force && encoded !== JSON.stringify(snapshot())) return false;
@@ -238,7 +244,7 @@
     } catch {}
     if (!deviceOptions.length) deviceOptions=Array.from({length:8},(_,i)=>({value:'cuda:'+i,label:'cuda:'+i}));
     deviceOptions.unshift({value:'auto',label:t("ui.auto.select.an.available.gpu")},{value:'cpu',label:'cpu'});
-    await EnvCard.init({toolkit:'guardrail',mount,step:'02',cardTitle:t("ui.environment.configuration"),rolesUrl:'api/env-card',roles:data.roles,
+    await EnvCard.init({toolkit:'guardrail',mount,step:'02',syncHub:false,cardTitle:t("ui.environment.configuration"),rolesUrl:'api/env-card',roles:data.roles,
       sources:['local_path','hf'],validateUrl:'api/models/validate',onChange:async()=>{await initialized;return sync();}});
     ready=true; setNeeds(needed);
     mount.querySelectorAll('.ec-role').forEach((block,i)=>{

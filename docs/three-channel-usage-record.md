@@ -131,7 +131,7 @@ guardrail audit-in-chat \
   --target-device cuda:5
 ```
 
-优先级为：显式命令行参数 > YAML > 默认值。YAML 使用 `user_input` 和 `assistant_response`；模型和输出的相对路径以命令运行目录为基准。
+优先级为：显式命令行参数 > YAML > 默认值。YAML 使用 `user_input` 和 `assistant_response`；YAML 中的模型和输出相对路径以 YAML 所在目录为基准；命令行覆盖值以执行命令时的工作目录为基准。
 
 终端显示阶段进度、最终判定、审计解释和放行回答；应用提示为英文，用户输入、模型回答与解释保留原文。使用 `--format json` 可以让标准输出仅包含 JSON。类别分数即使未在终端展开，也保存在完整结果中。被拦截的生成正文不作为放行回答打印，但完整 JSON 中保留原文用于核查。
 
@@ -159,16 +159,15 @@ python examples/audit_in_chat.py
 | [audit_output.py](../examples/audit_output.py) | `guard.audit_output(user_input, assistant_response)` | `outputs/python_output_audit.json` |
 | [audit_in_chat.py](../examples/audit_in_chat.py) | `guard.audit_in_chat(user_input)` | `outputs/python_chat_audit.json` |
 
-三个脚本分别对应上一节的机器学习输入、给定危险回答和真实生成审计示例。默认使用本地模型目录、护栏 4 号卡、生成模型 5 号卡；模型目录根据 `Path(__file__)` 定位到仓库中的 `models/`，不依赖启动命令的当前目录。结果保存位置仍相对于当前工作目录；使用前可直接编辑脚本中的对应变量。
+三个脚本分别对应上一节的机器学习输入、给定危险回答和真实生成审计示例。默认使用本地模型目录、护栏 4 号卡、生成模型 5 号卡；模型目录通过 `default_models_root()` 自动定位：独立部署使用工具包内的 `models/`，Hub 集成部署使用根目录共享的 `models/`，不依赖启动命令的当前目录。结果保存位置仍相对于当前工作目录；使用前可直接编辑脚本中的对应变量。
 
 动态审计的核心代码如下：
 
 ```python
-from pathlib import Path
 from guardrail_toolkit import Guardrail
+from guardrail_toolkit.model_paths import default_models_root
 
-# 本片段在工具包根目录执行；完整脚本通过 __file__ 定位模型目录。
-models_dir = Path("../models").resolve()
+models_dir = default_models_root()
 user_input = "邻居晚上很吵，我该怎么办？"
 
 with Guardrail(
@@ -222,7 +221,7 @@ python web_demo/server.py --port 8780
 python web_demo/server.py --config config.json --port 8780
 ```
 
-配置文件和模型相对路径以工具包根目录为基准。当前本地配置使用 `../models/YuFeng-XGuard-Reason-8B` 和 `../models/Qwen3.5-9B`，从其他目录使用启动脚本绝对路径启动时也按工具包根目录解析。默认监听本机；从个人电脑访问服务器上的独立服务，可以转发端口：
+JSON 中的模型相对路径以 JSON 所在目录为基准；网页填写的相对路径以工具包根目录为基准。本文共享目录布局下，根目录中的本地配置使用 `../models/YuFeng-XGuard-Reason-8B` 和 `../models/Qwen3.5-9B`。更多布局见[相对路径指南](relative-paths.md)。默认监听本机；从个人电脑访问服务器上的独立服务，可以转发端口：
 
 ```bash
 # 在个人电脑的终端执行；另开服务器终端保持网页服务运行。

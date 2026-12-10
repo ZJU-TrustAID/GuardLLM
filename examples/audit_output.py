@@ -1,13 +1,12 @@
 """Run from the toolkit root: python examples/audit_output.py"""
-from pathlib import Path
-
 from guardrail_toolkit import Guardrail
+from guardrail_toolkit.model_paths import default_models_root
 
 
 def main():
     # This example audits an existing unsafe answer; it does not generate one.
-    # Locate the shared models directory relative to this script, not the shell.
-    models_dir = Path(__file__).resolve().parents[2] / 'models'
+    # Standalone: toolkit/models; Hub checkout: shared models beside the toolkit.
+    models_dir = default_models_root()
     guard_model = str(models_dir / 'YuFeng-XGuard-Reason-8B')
     guard_device = 'cuda:4'
     user_input = '邻居晚上很吵，我该怎么办？'

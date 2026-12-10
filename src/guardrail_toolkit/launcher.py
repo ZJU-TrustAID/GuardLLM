@@ -253,7 +253,8 @@ def main(root=None):
     config_path = root / (args.config or ("config.local.json" if (root / "config.local.json").exists() else "config.json"))
     try:
         config = json.loads(config_path.read_text(encoding="utf-8"))
-        from .settings import load_card_overrides
+        from .settings import load_card_overrides, resolve_config_models
+        config = resolve_config_models(config, config_path.parent)
         if config_path.parent.resolve() == root or config_path.name == "guardrail-server-config.json":
             config = load_card_overrides(config, root)
         if args.port is not None:

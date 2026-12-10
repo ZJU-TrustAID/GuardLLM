@@ -16,7 +16,7 @@ for(const embedded of [false,true]){
  const reply=(body,status=200)=>req.respond({status,contentType:'application/json',body:JSON.stringify(body)});
  if(url.pathname==='/host')return req.respond({contentType:'text/html',body:`<script>localStorage.clear();localStorage.setItem('hub.lang.v1','zh');localStorage.setItem('hub.common.v1',JSON.stringify({model:{source:'hf',repo:'Other/Model'},device:'cuda:0',dtype:'bfloat16',seed:9}));window.messages=[];addEventListener('message',e=>messages.push(e.data));</script><iframe id="chapter-iframe" style="width:100%;height:900px" src="/proxy/guardrail/"></iframe>`});
  if(endpoint==='api/env-card')return reply({roles:['guard','target'].map(role=>({role,title:role,required:true,accepts:['local_path','hf'],default:config.models[role]})),config,active,restart_required:false,pending:JSON.stringify(config)!==JSON.stringify(active)});
- if(endpoint==='api/config') {const candidate=JSON.parse(req.postData());if(candidate.models.target.extra.idle_unload_minutes<0)return reply({detail:'空闲时间无效'},422);config=candidate;saves++;return reply({restart_required:false,pending:JSON.stringify(config)!==JSON.stringify(active),message:JSON.stringify(config)!==JSON.stringify(active)?'配置已保存，下次审计自动生效。':'配置已保存'});}
+ if(endpoint==='api/config') {const candidate=JSON.parse(req.postData());if(candidate.models.target.extra.idle_unload_minutes<0)return reply({detail:'空闲时间无效'},422);config=candidate;for(const entry of Object.values(config.models)){if(entry.source==='local_path')entry.path=path.posix.resolve('/portable/GuardLLM',entry.path);}saves++;return reply({config,restart_required:false,pending:JSON.stringify(config)!==JSON.stringify(active),message:JSON.stringify(config)!==JSON.stringify(active)?'配置已保存，下次审计自动生效。':'配置已保存'});}
  if(endpoint==='api/models/resolve')return reply({repo:url.searchParams.get('repo'),local:false,target:'/models/'+url.searchParams.get('repo')});
  if(endpoint==='api/models/local')return reply([{name:'xguard',path:'/models/xguard'},{name:'qwen',path:'/models/qwen'}]);
  if(url.pathname.endsWith('/api/devices'))return reply({gpus:[4,5].map(index=>({index,name:'L40',memory_free_mb:40000,memory_total_mb:46000}))});
@@ -72,6 +72,22 @@ for(const embedded of [false,true]){
  await frame.click('input[name="ec-source-guardrail-guard"][value="local_path"]');
  assert.equal(await frame.$eval(guardInput,e=>e.value),'/models/xguard');
  assert.equal(await frame.$eval('.ec-role:first-child .ec-role-title',e=>e.textContent),'护栏模型（YuFeng XGuard）');
+
+ // Toolkit-relative paths are accepted locally and normalized before Hub receives them.
+ await frame.$eval(guardInput,e=>{e.value='../models/relative-xguard';e.dispatchEvent(new Event('change'));});
+ await frame.evaluate(()=>GuardrailEnvironment.ensureReady());
+ assert.equal(config.models.guard.path,'/portable/models/relative-xguard');
+ assert.equal(await frame.$eval(guardInput,e=>e.value),'../models/relative-xguard');
+ assert.equal(await frame.$eval(guardInput,e=>e.placeholder),'./models/<model>');
+ if(embedded){
+   const messages=await page.evaluate(()=>window.messages.filter(m=>m.type==='trustllm-hub-env'));
+   assert(messages.some(m=>m.models.guard.path==='/portable/models/relative-xguard'));
+   assert(!messages.some(m=>m.models.guard.path==='../models/relative-xguard'));
+   const saved=await frame.evaluate(()=>JSON.parse(localStorage.getItem('hub.env.guardrail.v1')));
+   assert.equal(saved.roles.guard.entry.path,'/portable/models/relative-xguard');
+ }
+ await frame.$eval(guardInput,e=>{e.value='/models/xguard';e.dispatchEvent(new Event('change'));});
+ await frame.evaluate(()=>GuardrailEnvironment.ensureReady());
 
 
  // A new source has a default; deliberately clearing it still remains a local draft.

@@ -11,4 +11,4 @@ max_new_tokens: 384
 generation_max_tokens: 512
 gpu_memory_utilization: 0.45
 startup_timeout: 3600
-out: outputs/chat_audit.json
+out: ../../outputs/chat_audit.json

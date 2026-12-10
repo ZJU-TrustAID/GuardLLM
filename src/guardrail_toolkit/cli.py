@@ -7,6 +7,7 @@ import sys
 from threading import Lock
 
 from .api import Guardrail
+from .model_source import resolve_model_source, resolve_local_path
 from .lang import english_terminal
 from . import __version__
 
@@ -50,7 +51,8 @@ def config(args):
     saved = {}
     if path:
         import yaml
-        saved = yaml.safe_load(Path(path).expanduser().read_text(encoding='utf-8'))
+        config_path = Path(path).expanduser().resolve()
+        saved = yaml.safe_load(config_path.read_text(encoding='utf-8'))
         if not isinstance(saved, dict):
             raise ValueError('YAML must contain a mapping')
         allowed = set(DEFAULTS) | set(API_KEYS) | {'task', 'user_input', 'assistant_response', 'prompt', 'response', 'policy', 'out'}
@@ -59,6 +61,11 @@ def config(args):
             raise ValueError('Unknown YAML fields: ' + ', '.join(sorted(unknown)))
         if saved.get('task', supplied['task']) != supplied['task']:
             raise ValueError('YAML task conflicts with the selected command')
+        for key in ('guard_model', 'target_model'):
+            if key in saved and key not in supplied:
+                saved[key] = resolve_model_source(saved[key], config_path.parent)
+        if saved.get('out') and 'out' not in supplied:
+            saved['out'] = str(resolve_local_path(saved['out'], config_path.parent))
     for legacy, current in [('prompt', 'user_input'), ('response', 'assistant_response')]:
         if legacy in saved:
             if current in saved and saved[current] != saved[legacy]:
