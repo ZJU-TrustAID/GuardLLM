@@ -4,7 +4,7 @@ from .model import GuardrailResult, XGuard
 from .generation import LocalQwen
 from .pipeline import GuardedChat
 
-__version__ = "1.0.3"
+__version__ = "1.0.4"
 
 __all__ = ["GuardrailResult", "XGuard", "LocalQwen", "GuardedChat", "__version__"]
 
