@@ -49,7 +49,7 @@ def _run_one_click_update(component: str, install_id: str) -> dict:
     try:
         proc = subprocess.run(
             [sys.executable, str(UPDATE_SCRIPT), "--component", component, "--install-id", install_id],
-            cwd=str(REPO_ROOT), env=env, capture_output=True, text=True, timeout=180,
+            cwd=str(REPO_ROOT), env=env, capture_output=True, text=True, timeout=2100,
         )
     except subprocess.TimeoutExpired:
         return {"ok": False, "error": "UPDATE_TIMEOUT", "message": tr("msg.update.timed.out.check.the.network.and.retry")}

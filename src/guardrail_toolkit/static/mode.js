@@ -53,7 +53,7 @@
     if (locked || !['replay','live'].includes(next) || (next === 'replay' && !replayAvailable)) return;
     current = next;
     window.GuardrailHistory?.write('mode',next);
-    if (next === 'live' && !updateStarted) {
+    if (!updateStarted) {
       updateStarted = true;
       const script = document.createElement('script');
       script.src = 'static/update.js';
