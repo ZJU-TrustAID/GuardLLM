@@ -33,6 +33,10 @@
 - Add five English cases recorded with real XGuard and Qwen models. Language-specific content packs retain request hashes, raw outputs and model configuration.
 - Size buttons and mode controls for English text. Replay does not invoke inference endpoints.
 
+## [1.0.3] - 2026-12-14
+
+- Report environment creation, package installation and validation to the Hub progress panel.
+
 ## [1.0.2] - 2026-11-23
 
 - Add one-click updates for clean official main-branch checkouts, with automatic service restart.

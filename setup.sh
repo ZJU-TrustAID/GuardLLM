@@ -19,14 +19,17 @@ ENV_LIST="$(conda env list)"
 if printf '%s\n' "$ENV_LIST" | awk 'NF && $1 !~ /^#/ {print $1}' | grep -Fx -- "$ENV_NAME" >/dev/null; then
     echo ">>> Environment exists; skipping creation and installing missing dependencies"
 else
+    echo "[hub-stage] 3"
     conda create -n "$ENV_NAME" "python=$PYTHON_VERSION" pip -y
 fi
 
 # Install together so pip resolves one compatible Guard + Qwen dependency set.
+echo "[hub-stage] 4"
 echo ">>> Installing Guardrail, vLLM 0.26.0 and Transformers 5.5.4"
 conda run --no-capture-output -n "$ENV_NAME" python -m pip install --no-input \
     -e "$PROJECT_ROOT[model]" 'vllm==0.26.0' 'transformers==5.5.4'
 
+echo "[hub-stage] 5"
 echo ">>> Checking the environment"
 conda run --no-capture-output -n "$ENV_NAME" python -m pip check
 conda run --no-capture-output -n "$ENV_NAME" python -c \
