@@ -1,6 +1,7 @@
 """Lightweight HTTP server with lazily owned model subprocesses."""
 from __future__ import annotations
 
+from . import release_metadata
 from .lang import terminal_tr, tr, request_lang, request_context, lang_env, env_lang
 
 import argparse
@@ -35,7 +36,7 @@ UPDATE_SCRIPT = REPO_ROOT / "scripts" / "one_click_update.py"
 
 
 def _loopback_origin_ok(origin: str) -> bool:
-    if not origin:
+    if not origin or release_metadata.trusted_origin(origin):
         return True
     parsed = urlsplit(origin)
     return parsed.scheme in ("http", "https") and parsed.hostname in ("127.0.0.1", "localhost")
@@ -209,6 +210,8 @@ def make_server(guard: XGuard, host="127.0.0.1", port=8766, *, generator=None, t
                             "application/json; charset=utf-8")
 
         def do_GET(self):
+            if release_metadata.handle_metadata(self):
+                return
             with request_context(request_lang(urlsplit(self.path).query, self.headers)):
                 self._get()
 
@@ -311,7 +314,7 @@ def make_server(guard: XGuard, host="127.0.0.1", port=8766, *, generator=None, t
             # 反代访问时 Origin 属于 hub 端口而 Host 是回环端口，无法直接比对，
             # trust_proxy 放宽该校验（服务只监听回环地址，风险可控）。
             origin = self.headers.get("Origin")
-            if origin and not self.server.trust_proxy and urlsplit(origin).netloc != self.headers.get("Host"):
+            if origin and not self.server.trust_proxy and urlsplit(origin).netloc != self.headers.get("Host") and not (path == "/api/update" and release_metadata.trusted_origin(origin)):
                 self.send_json(403, {"detail": tr("msg.cross.site.requests.are.not.accepted")})
                 return
             if self.headers.get_content_type() != "application/json":
