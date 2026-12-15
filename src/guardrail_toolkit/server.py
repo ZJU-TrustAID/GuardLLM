@@ -26,7 +26,8 @@ from .lifecycle import ModelLifecycle, idle_minutes
 from .jobs import BackgroundJobs
 from .cancellation import Cancelled, check as check_cancelled
 from . import model_paths
-from .settings import EnvironmentSettings, gpu_devices, validate_entry
+from .device_inventory import inventory
+from .settings import EnvironmentSettings, validate_entry
 
 LOG = logging.getLogger(__name__)
 STATIC = Path(__file__).parent / "static"
@@ -229,7 +230,7 @@ def make_server(guard: XGuard, host="127.0.0.1", port=8766, *, generator=None, t
                 self.send_json(200, settings.local_models())
                 return
             if path == "/api/devices":
-                self.send_json(200, {"gpus": gpu_devices()})
+                self.send_json(200, inventory())
                 return
             if path.startswith("/api/jobs/"):
                 try:

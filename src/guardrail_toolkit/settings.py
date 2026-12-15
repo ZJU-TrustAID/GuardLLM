@@ -6,10 +6,10 @@ import json
 import os
 from pathlib import Path
 import re
-import subprocess
 import tempfile
 from threading import Lock
 
+from .device_inventory import inventory
 from .lifecycle import idle_minutes
 from . import model_paths
 from .model_source import resolve_local_path, resolve_model_source
@@ -21,13 +21,7 @@ DEFAULT_REPOS = {'guard': 'Alibaba-AAIG/YuFeng-XGuard-Reason-8B', 'target': 'Qwe
 
 
 def gpu_devices():
-    try:
-        result = subprocess.run(['nvidia-smi', '--query-gpu=index,name,memory.free,memory.total',
-                                 '--format=csv,noheader,nounits'], capture_output=True, text=True, timeout=3, check=True)
-        return [{'index': int(i), 'name': name.strip(), 'memory_free_mb': int(free), 'memory_total_mb': int(total)}
-                for i, name, free, total in (line.split(',') for line in result.stdout.splitlines())]
-    except (OSError, ValueError, subprocess.SubprocessError):
-        return []
+    return inventory()["gpus"]
 
 
 def device_value(value, role):
