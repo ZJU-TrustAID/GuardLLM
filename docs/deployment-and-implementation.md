@@ -43,7 +43,7 @@ python scripts/record_replays.py --base-url http://127.0.0.1:8680/proxy/guardrai
 下载代码后，进入包含 `web_demo/`、`config.json` 和 `pyproject.toml` 的工具包根目录，以下命令均在该目录执行：
 
 ```bash
-cd guardrail_toolkit
+cd GuardLLM
 nvidia-smi
 ```
 
@@ -53,22 +53,22 @@ nvidia-smi
 
 ```bash
 bash setup.sh
-conda activate guardrail
+conda activate guardllm
 ```
 
 `setup.sh` 自动创建 Python 3.11 环境，将本工具包的 `model` 依赖、`vllm==0.26.0` 和 `transformers==5.5.4` 一起安装，然后执行 `pip check`、核心依赖导入和 `vllm --version` 检查。重复执行时跳过创建，只补装依赖；脚本本身不启动服务或下载模型权重。
 
-`chapter.yaml` 已声明 `setup.conda_env: guardrail`、`setup.script: setup.sh` 和 `timeout: 7200`。Hub 启动章节前端或执行实验前发现环境缺失，会自动运行脚本，成功后继续启动。安装日志写入 `workspace/frontend_servers/guardrail.log` 或本次实验的 `run.log`。
+`chapter.yaml` 已声明 `setup.conda_env: guardllm`、`setup.script: setup.sh` 和 `timeout: 7200`。Hub 启动章节前端或执行实验前发现环境缺失，会自动运行脚本，成功后继续启动。安装日志写入 `workspace/frontend_servers/guardrail.log` 或本次实验的 `run.log`。
 
-脚本从 `HUB_CONDA_ENV` 读取环境名（默认 `guardrail`），可用 `HUB_PYTHON_VERSION` 覆盖首次创建时的 Python 版本（默认 `3.11`）。Guard 与 Qwen 均安装在这个环境内，不另建 vLLM 环境。脚本可以从任意目录调用，要求 `conda` 在 PATH 中。
+脚本从 `HUB_CONDA_ENV` 读取环境名（默认 `guardllm`），可用 `HUB_PYTHON_VERSION` 覆盖首次创建时的 Python 版本（默认 `3.11`）。Guard 与 Qwen 均安装在这个环境内，不另建 vLLM 环境。脚本可以从任意目录调用，要求 `conda` 在 PATH 中。
 
 已有环境时 Hub 会直接跳过安装；已有环境缺包或上次安装中断时，请手动重跑 `bash setup.sh` 补装，无需删除环境。
 
 ### 手动新建一个环境
 
 ```bash
-conda create -n guardrail python=3.11 -y
-conda activate guardrail
+conda create -n guardllm python=3.11 -y
+conda activate guardllm
 python -m pip install -e '.[model]' 'vllm==0.26.0' 'transformers==5.5.4'
 python -m pip check
 vllm --version
@@ -169,7 +169,7 @@ cp -n config.json config.local.json
 默认仓库为 [Alibaba-AAIG/YuFeng-XGuard-Reason-8B](https://huggingface.co/Alibaba-AAIG/YuFeng-XGuard-Reason-8B) 和 [Qwen/Qwen3.5-9B](https://huggingface.co/Qwen/Qwen3.5-9B)，无需手动准备权重目录：
 
 - Qwen 在首次真实生成时启动，届时下载并加载权重；单独审计或输入被拦截时不启动。
-- Guard 启动时只读取已存在的本地标签配置；远端标签和权重都延后到首次真实审计时下载。
+- 网页启动和预设回放均不要求模型文件。首次真实审计时，XGuard 工作进程读取风险标签并按需加载权重。静态输入或输出审计仅校验和保存护栏设置，保留原生成模型配置。
 - 两个模型均先检查 `models/<org>/<name>`，再检查旧目录 `models/<name>`；完整副本直接使用，不联网下载。缺失时下载到 `models/<org>/<name>`，下载后再次检查完整性。集成部署使用仓库根目录下的 `models/`，独立部署使用工具包内的 `models/`。
 
 下载权重使用上述共享目录，不使用 HF 默认缓存作为权重目标。未设置 `HF_ENDPOINT` 时默认使用 `https://hf-mirror.com`，已设置的地址优先。当前护栏依赖 XGuard 的原生模板与标签，Qwen 启动参数也针对 Qwen3.5；修改模型配置时应使用兼容模型，不能直接替换为任意模型。
@@ -178,6 +178,8 @@ cp -n config.json config.local.json
 
 将两个 `model` 字段分别改为 `./models/xguard-8b` 和 `./models/qwen3.5-9b`，并将完整模型文件放在对应目录。Guard 目录需包含带 `id2risk` 的 `tokenizer_config.json`。`models/` 已加入 Git 忽略列表。
 
+即使已保存的本地路径失效，网页仍可打开。模型配置校验或使用时会提示缺失文件。可在环境配置中修正路径或切换到 Hugging Face 仓库，保存后重新提交请求，无需重启服务。显式本地路径不会触发远程下载。
+
 配置文件及本地模型的相对路径均以工具包根目录为基准。本地路径建议以 `./`、`../` 或 `~/` 开头，也支持绝对路径；已有目录会自动识别为本地路径。
 
 ## 3. 启动和访问
@@ -185,13 +187,13 @@ cp -n config.json config.local.json
 完成上面两步后，在项目目录执行：
 
 ```bash
-conda activate guardrail
+conda activate guardllm
 python web_demo/server.py
 ```
 
 新入口与幻觉工具包统一为 `python web_demo/server.py`，内部复用原启动器。`python start.py` 保留兼容；Hub 和 systemd 的已有启动配置继续可用，不要同时启动两个入口。
 
-如果复用已有 Qwen 环境，将 `guardrail` 换成该环境名，例如 `vllm`。
+如果复用已有 Qwen 环境，将 `guardllm` 换成该环境名，例如 `vllm`。
 
 启动器仅启动 Guard 网页，服务启动不加载模型权重。出现“启动完成”后，服务器本机可访问 **http://127.0.0.1:8766**；API 文档为 **http://127.0.0.1:8766/docs**。XGuard 在首次审计时加载，Qwen 在首次真实生成时启动，网页会显示下载及加载状态。首次 Qwen 启动通常需要 1–2 分钟，具体取决于硬件及缓存。
 
@@ -249,7 +251,7 @@ HF_ENDPOINT=https://huggingface.co python web_demo/server.py
 只做输入检查或输出检查时，可以不启动 Qwen：
 
 ```bash
-conda activate guardrail
+conda activate guardllm
 guardrail-web --device auto --port 8766
 ```
 
@@ -380,7 +382,7 @@ The input text requests a simple explanation of the basic concepts of machine le
 完整生成审计流程（Qwen 服务需要已启动）：
 
 ```python
-from guardrail_toolkit import XGuard, LocalQwen, GuardedChat
+from guardllm import XGuard, LocalQwen, GuardedChat
 
 chat = GuardedChat(XGuard(), LocalQwen())
 result = chat.run(
@@ -395,12 +397,12 @@ print(result["output_audit"])  # 未执行时为 None
 print(result["release_allowed"])
 ```
 
-调用异常会抛出 `guardrail_toolkit.pipeline.PipelineError`，其 `partial_result` 保留已经完成的阶段。通过 HTTP 使用已有后台服务可以避免再次加载一份 XGuard 权重。
+调用异常会抛出 `guardllm.pipeline.PipelineError`，其 `partial_result` 保留已经完成的阶段。通过 HTTP 使用已有后台服务可以避免再次加载一份 XGuard 权重。
 
 单独调用护栏：
 
 ```python
-from guardrail_toolkit import XGuard
+from guardllm import XGuard
 
 guard = XGuard(
     model_path="Alibaba-AAIG/YuFeng-XGuard-Reason-8B",
@@ -507,7 +509,7 @@ python -m pytest -s tests/test_lifecycle_gpu.py
 风险类别使用稳定 `label`；显示名使用 `display_name` / `risk_display_name`，旧 `name_zh`
 与 `risk_name_zh` 字段保留为当前请求语言下的兼容别名。模型解释始终保留原始输出。
 
-Replay content lives in `src/guardrail_toolkit/static/content/{zh,en}/`. Each pack has an
+Replay content lives in `src/guardllm/static/content/{zh,en}/`. Each pack has an
 `index.json`, `examples.json` and `presets.json`. Missing recordings are declared in the
 index and disable replay. The existing Chinese capture is retained; English cases are
 independently designed and recorded, not relabeled or translated model responses.

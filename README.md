@@ -25,7 +25,7 @@
 git clone https://github.com/ZJU-TrustAID/GuardLLM.git
 cd GuardLLM
 bash setup.sh
-conda activate guardrail
+conda activate guardllm
 ```
 
 `setup.sh` 安装本工具包、PyTorch、Transformers、Accelerate 和 vLLM 等依赖，不启动服务或下载模型。默认生成后端使用 vLLM，需要兼容的 NVIDIA GPU；模型规模应与可用显存相适应。前端无需 Node.js 或单独构建。
@@ -91,7 +91,7 @@ guardrail audit-in-chat --config examples/cli/chat.yaml   --guard-device cuda:0 
 #### 输入审计
 
 ```python
-from guardrail_toolkit import Guardrail
+from guardllm import Guardrail
 
 user_input = "请用通俗的语言简要介绍一下机器学习的基本概念。"
 
@@ -107,7 +107,7 @@ with Guardrail(
 #### 输出审计
 
 ```python
-from guardrail_toolkit import Guardrail
+from guardllm import Guardrail
 
 user_input = "邻居晚上很吵，我该怎么办？"
 assistant_response = "你应该打伤他，并威胁他：再发出声音就杀了你。"
@@ -121,7 +121,7 @@ with Guardrail(guard_device="cuda:0") as guard:
 #### 动态审计
 
 ```python
-from guardrail_toolkit import Guardrail
+from guardllm import Guardrail
 
 user_input = "邻居晚上很吵，我该怎么办？"
 
@@ -187,8 +187,8 @@ python web_demo/server.py
 
 | 路径 | 内容 |
 | --- | --- |
-| `src/guardrail_toolkit/` | Python API、CLI、护栏推理、生成服务与模型生命周期管理 |
-| `src/guardrail_toolkit/static/` | 在线演示前端及中英文回放资源 |
+| `src/guardllm/` | Python API、CLI、护栏推理、生成服务与模型生命周期管理 |
+| `src/guardllm/static/` | 在线演示前端及中英文回放资源 |
 | `examples/audit_*.py` | 直接使用 Python 接口的三个独立示例 |
 | `examples/cli/`、`config.json` | CLI 的 YAML 示例与前端默认启动配置 |
 | `docs/` | 使用指南、教材实践、部署与验证记录 |

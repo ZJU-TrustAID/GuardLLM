@@ -14,13 +14,13 @@ import uuid
 
 import pytest
 
-from guardrail_toolkit.cancellation import Cancellation, Cancelled, scope, current, check
-from guardrail_toolkit.jobs import BackgroundJobs
-from guardrail_toolkit.generation import LocalQwen, ManagedQwen
-from guardrail_toolkit.server import make_server
-from guardrail_toolkit.snapshot_worker import resolve_in_worker
-from guardrail_toolkit.model_paths import ModelLoadProgress
-from guardrail_toolkit.vllm_process import VllmProcess
+from guardllm.cancellation import Cancellation, Cancelled, scope, current, check
+from guardllm.jobs import BackgroundJobs
+from guardllm.generation import LocalQwen, ManagedQwen
+from guardllm.server import make_server
+from guardllm.snapshot_worker import resolve_in_worker
+from guardllm.model_paths import ModelLoadProgress
+from guardllm.vllm_process import VllmProcess
 from test_guard_process import worker, alive, eventually
 from test_server import send, urlopen, FakeGuard
 from test_launcher import FAKE_SERVICE
@@ -30,7 +30,7 @@ def test_https_handler_matches_the_python_connection_api(monkeypatch):
     import inspect
     import http.client
     from urllib.request import Request
-    from guardrail_toolkit.cancellation import CancellableHTTPSHandler
+    from guardllm.cancellation import CancellableHTTPSHandler
     handler=CancellableHTTPSHandler()
     def open_connection(cls, request, **options):
         assert set(options)<=set(inspect.signature(http.client.HTTPSConnection).parameters)
@@ -239,7 +239,7 @@ def snapshot_download(**kwargs):
     monkeypatch.setenv('PYTHONPATH',str(tmp_path)+os.pathsep+os.environ.get('PYTHONPATH',''))
     # Missing repositories resolve under a test-only writable model root via
     # the local package's root override, without touching actual model caches.
-    from guardrail_toolkit import model_paths
+    from guardllm import model_paths
     # resolution chooses the integrated root; a temporary unique repo name
     # leaves only an empty/incomplete cache directory, which is removed below.
     repo='CancelTest/'+uuid.uuid4().hex

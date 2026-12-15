@@ -1,6 +1,6 @@
 // NODE_PATH=/path/to/node_modules CHROMIUM_PATH=/path/to/chrome node tests/replay.browser.cjs
 const puppeteer=require('puppeteer');const assert=require('node:assert/strict');const fs=require('node:fs/promises');const path=require('node:path');
-const assets=path.resolve(__dirname,'../src/guardrail_toolkit/static');
+const assets=path.resolve(__dirname,'../src/guardllm/static');
 (async()=>{const browser=await puppeteer.launch({executablePath:process.env.CHROMIUM_PATH,headless:true,args:['--no-sandbox']});try{
 for(const [language,prefix] of ['zh','en'].flatMap(language=>['','/proxy/guardrail'].map(prefix=>[language,prefix]))){
  const page=await browser.newPage();await page.setViewport({width:1440,height:1000});const api=[],errors=[];page.on('pageerror',e=>errors.push(e.message));

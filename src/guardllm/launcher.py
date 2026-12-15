@@ -49,11 +49,7 @@ def build_commands(config, root):
         raise ValueError(tr("msg.startup.timeout.must.be.greater.than.0.and.at.most.86400.seconds"))
     guard_model = resolve_model_source(guard["model"], root)
     qwen_model = resolve_model_source(qwen["model"], root)
-    for model, filename in ((guard_model, "tokenizer_config.json"), (qwen_model, "config.json")):
-        path = Path(model)
-        if path.is_absolute() and not (path / filename).is_file():
-            raise ValueError(tr("msg.model.directory.is.missing.prepare.the.weights.or.update.the.conf", p0=filename, p1=path))
-
+    # The page and recorded demos can run without either model.
     qwen_command = [
         *qwen["command"], "serve", qwen_model,
         "--served-model-name", DEFAULT_QWEN_MODEL,
@@ -65,7 +61,7 @@ def build_commands(config, root):
     if str(qwen.get("dtype") or "auto") != "auto":
         qwen_command += ["--dtype", str(qwen["dtype"])]
     guard_command = [
-        *guard["command"], "-m", "guardrail_toolkit.server",
+        *guard["command"], "-m", "guardllm.server",
         "--model", guard_model,
         "--device", guard["device"], "--dtype", str(guard.get("dtype") or "auto"),
         "--host", web["host"], "--port", str(web["port"]),

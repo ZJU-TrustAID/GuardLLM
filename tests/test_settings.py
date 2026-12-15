@@ -4,8 +4,8 @@ from pathlib import Path
 
 import pytest
 
-from guardrail_toolkit.settings import EnvironmentSettings, load_card_overrides, resolve_devices, snapshot, validate_entry
-from guardrail_toolkit.launcher import build_commands, qwen_env
+from guardllm.settings import EnvironmentSettings, load_card_overrides, resolve_devices, snapshot, validate_entry
+from guardllm.launcher import build_commands, qwen_env
 from test_server import running_server, send, urlopen
 
 
@@ -89,7 +89,7 @@ def test_guard_validation_requires_native_labels_and_rejects_api(tmp_path,config
 
 
 def test_auto_resolution_is_lightweight_and_prefers_distinct_cards(monkeypatch):
-    monkeypatch.setattr('guardrail_toolkit.settings.gpu_devices',lambda:[{'index':4,'memory_free_mb':40000},{'index':5,'memory_free_mb':30000}])
+    monkeypatch.setattr('guardllm.settings.gpu_devices',lambda:[{'index':4,'memory_free_mb':40000},{'index':5,'memory_free_mb':30000}])
     config={'guard':{'device':'auto'},'qwen':{'device':'auto'}}
     assert resolve_devices(config)=={'guard':{'device':'cuda:4'},'qwen':{'device':'cuda:5'}}
     assert config['guard']['device']=='auto'
@@ -103,11 +103,11 @@ def test_template_is_copied_without_style_changes():
     if not reference.is_file():
         pytest.skip('Standalone installation without reference checkout')
     expected = reference.read_text().replace('if (embedded) {', 'if (embedded && cfg.syncHub !== false) {')
-    assert (toolkit/'src/guardrail_toolkit/static/env-card.js').read_text() == expected
+    assert (toolkit/'src/guardllm/static/env-card.js').read_text() == expected
 
 
 def test_hub_yaml_adapter_honors_each_role_device(tmp_path, config, monkeypatch):
-    from guardrail_toolkit import hub_adapter
+    from guardllm import hub_adapter
     seen = {}
     class Guard:
         def __init__(self, model, *, device, dtype):
@@ -126,8 +126,8 @@ def test_hub_yaml_adapter_honors_each_role_device(tmp_path, config, monkeypatch)
         def __init__(self, **kwargs): pass
         def generate(self, *args, **kwargs):
             return {'response':'answer', 'truncated':False}
-    monkeypatch.setattr('guardrail_toolkit.model.XGuard',Guard)
-    monkeypatch.setattr('guardrail_toolkit.generation.LocalQwen',Generator)
+    monkeypatch.setattr('guardllm.model.XGuard',Guard)
+    monkeypatch.setattr('guardllm.generation.LocalQwen',Generator)
     monkeypatch.setattr(hub_adapter,'VllmProcess',Process)
     state=snapshot(config)
     assert hub_adapter.run({'models':state['models'],'common':{'device':'cuda:0'},

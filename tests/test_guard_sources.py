@@ -2,7 +2,7 @@
 from copy import deepcopy
 import json
 import pytest
-from guardrail_toolkit.settings import EnvironmentSettings, snapshot
+from guardllm.settings import EnvironmentSettings, snapshot
 from test_settings import config
 from test_server import running_server, send
 

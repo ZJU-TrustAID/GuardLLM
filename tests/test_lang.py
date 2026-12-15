@@ -12,11 +12,11 @@ from urllib.error import HTTPError
 from urllib.request import Request, urlopen
 
 import pytest
-from guardrail_toolkit import hub_adapter, lang
-from guardrail_toolkit.jobs import BackgroundJobs
-from guardrail_toolkit.model import XGuard, label_display_name, parse_output
-from guardrail_toolkit.server import make_server
-from guardrail_toolkit.settings import EnvironmentSettings
+from guardllm import hub_adapter, lang
+from guardllm.jobs import BackgroundJobs
+from guardllm.model import XGuard, label_display_name, parse_output
+from guardllm.server import make_server
+from guardllm.settings import EnvironmentSettings
 
 HAN = re.compile(r'[\u4e00-\u9fff]')
 

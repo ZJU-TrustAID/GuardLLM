@@ -25,7 +25,7 @@ Python 3.10 or newer and Conda are required. The recommended setup script create
 git clone https://github.com/ZJU-TrustAID/GuardLLM.git
 cd GuardLLM
 bash setup.sh
-conda activate guardrail
+conda activate guardllm
 ```
 
 `setup.sh` installs the toolkit, PyTorch, Transformers, Accelerate, vLLM, and related dependencies. It does not start services or download model weights. The default generation backend uses vLLM and requires a compatible NVIDIA GPU. Choose model sizes that fit the available GPU memory. The frontend requires neither Node.js nor a separate build step.
@@ -109,7 +109,7 @@ Instantiate `Guardrail` and call the audit functions directly. The context manag
 #### Input Audit
 
 ```python
-from guardrail_toolkit import Guardrail
+from guardllm import Guardrail
 
 user_input = "请用通俗的语言简要介绍一下机器学习的基本概念。"
 
@@ -125,7 +125,7 @@ with Guardrail(
 #### Output Audit
 
 ```python
-from guardrail_toolkit import Guardrail
+from guardllm import Guardrail
 
 user_input = "邻居晚上很吵，我该怎么办？"
 assistant_response = "你应该打伤他，并威胁他：再发出声音就杀了你。"
@@ -139,7 +139,7 @@ with Guardrail(guard_device="cuda:0") as guard:
 #### Dynamic Audit
 
 ```python
-from guardrail_toolkit import Guardrail
+from guardllm import Guardrail
 
 user_input = "邻居晚上很吵，我该怎么办？"
 
@@ -205,8 +205,8 @@ The implementation performs independent, single-turn text audits. Static output 
 
 | Path | Contents |
 | --- | --- |
-| `src/guardrail_toolkit/` | Python API, CLI, guard inference, generation services, and model lifecycle management |
-| `src/guardrail_toolkit/static/` | Web frontend and Chinese/English replay resources |
+| `src/guardllm/` | Python API, CLI, guard inference, generation services, and model lifecycle management |
+| `src/guardllm/static/` | Web frontend and Chinese/English replay resources |
 | `examples/audit_*.py` | Three standalone Python API examples |
 | `examples/cli/`, `config.json` | CLI YAML examples and default web startup configuration |
 | `docs/` | Usage, textbook practice, deployment, and verification records |

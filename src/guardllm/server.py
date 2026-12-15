@@ -19,6 +19,7 @@ from urllib.parse import urlsplit, parse_qs
 
 from .generation import DEFAULT_QWEN_MODEL, DEFAULT_QWEN_URL, LocalQwen, ManagedQwen
 from .model import DEFAULT_MODEL, XGuard
+from .model_source import MissingModelFile
 from .guard_process import ManagedXGuard
 from .pipeline import GuardedChat, PipelineError
 from . import __version__
@@ -174,7 +175,7 @@ def make_server(guard: XGuard, host="127.0.0.1", port=8766, *, generator=None, t
             return 503, {"detail": str(exc), "partial_result": exc.partial_result}
         except BlockingIOError as exc:
             return 409, {"detail": str(exc)}
-        except ValueError as exc:
+        except (ValueError, MissingModelFile) as exc:
             return 422, {"detail": str(exc)}
         except Exception:
             LOG.exception("Guardrail inference failed")

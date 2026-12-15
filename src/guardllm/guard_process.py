@@ -18,6 +18,7 @@ import time
 from .lang import current_lang, tr
 from .cancellation import Cancelled, current, check as check_cancelled
 from .model import DEFAULT_MODEL, GuardrailResult, XGuard, validate_check
+from .model_source import require_local_model_file
 
 LOG = logging.getLogger(__name__)
 
@@ -36,7 +37,9 @@ class ManagedXGuard(XGuard):
                  dtype="auto", *, request_timeout=3600, stop_timeout=5, worker_env=None):
         if not re.fullmatch(r"auto|cpu|cuda:\d+", device):
             raise ValueError(tr("msg.device.must.be.auto.cpu.or.cuda.n"))
-        super().__init__(model_path, device, max_input_tokens, dtype)
+        # The worker reads the labels when it starts. A broken local model
+        # must not prevent the parent from serving the configuration page.
+        super().__init__(model_path, device, max_input_tokens, dtype, defer_labels=True)
         self.request_timeout, self.stop_timeout = request_timeout, stop_timeout
         self.worker_env = dict(worker_env or {})
         self.process = None
@@ -60,7 +63,7 @@ class ManagedXGuard(XGuard):
     lifecycle_status = metadata
 
     def _command(self, fd):
-        return [sys.executable, "-m", "guardrail_toolkit.guard_worker", "--fd", str(fd)]
+        return [sys.executable, "-m", "guardllm.guard_worker", "--fd", str(fd)]
 
     def _start(self):
         check_cancelled()
@@ -70,6 +73,7 @@ class ManagedXGuard(XGuard):
             if self.process.poll() is None and self.state != 'error':
                 return
             self._stop()
+        require_local_model_file(self.requested_model, "tokenizer_config.json")
         if self.device == "auto":
             from .settings import gpu_devices
             devices = gpu_devices()

@@ -15,6 +15,8 @@ CLI 参数覆盖 YAML 同名字段时，覆盖值遵循命令行的基准。YAML
 
 本地模型字符串建议以 `./` 或 `../` 开头，避免与 `org/model` 形式的 Hugging Face 仓库 ID 混淆。明确指定的本地路径不存在时会报错，不会作为仓库 ID 下载。
 
+兼容旧配置中的 `models/模型名`。指定目录存在时直接使用。缺失时，在同一模型根目录下查找唯一完整的 `组织名/模型名`。简写 `models/模型名` 和 `./models/模型名` 还会查找共享模型根目录（可用 `TRUSTLLM_MODELS_ROOT` 指定）。多个组织有同名完整模型时，请写明组织名。这个过程不会联网或复制权重。
+
 ## 独立部署
 
 准备以下目录（权重文件不随代码仓库提供）：
@@ -44,7 +46,7 @@ python web_demo/server.py --config examples/local_models.json
 Python 也可直接使用相对路径：
 
 ```python
-from guardrail_toolkit import Guardrail
+from guardllm import Guardrail
 
 with Guardrail(
     guard_model="./models/YuFeng-XGuard-Reason-8B",

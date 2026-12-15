@@ -4,8 +4,8 @@ from threading import Event
 
 import pytest
 
-from guardrail_toolkit.lifecycle import ModelLifecycle, idle_minutes
-from guardrail_toolkit.pipeline import GuardedChat
+from guardllm.lifecycle import ModelLifecycle, idle_minutes
+from guardllm.pipeline import GuardedChat
 
 
 class Clock:

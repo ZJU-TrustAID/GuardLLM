@@ -5,10 +5,10 @@ from types import SimpleNamespace
 from urllib.request import Request
 import pytest
 
-from guardrail_toolkit.streaming import ExplanationSink
-from guardrail_toolkit.pipeline import GuardedChat, PipelineError
-from guardrail_toolkit.generation import LocalQwen
-from guardrail_toolkit.server import validate_chat_request
+from guardllm.streaming import ExplanationSink
+from guardllm.pipeline import GuardedChat, PipelineError
+from guardllm.generation import LocalQwen
+from guardllm.server import validate_chat_request
 from test_server import running_server, send, urlopen
 
 

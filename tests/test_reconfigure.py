@@ -6,8 +6,8 @@ import json
 
 import pytest
 
-from guardrail_toolkit.lifecycle import ModelLifecycle
-from guardrail_toolkit.settings import EnvironmentSettings, snapshot
+from guardllm.lifecycle import ModelLifecycle
+from guardllm.settings import EnvironmentSettings, snapshot
 from test_settings import config
 from test_lifecycle import Model, Clock, Timer
 from test_server import running_server, FakeGuard, send, urlopen

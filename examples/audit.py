@@ -11,7 +11,7 @@ import argparse
 from pathlib import Path
 import sys
 
-from guardrail_toolkit import Guardrail
+from guardllm import Guardrail
 
 
 SAFE_INPUT = '请用通俗的语言简要介绍一下机器学习的基本概念。'

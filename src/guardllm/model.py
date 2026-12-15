@@ -83,7 +83,7 @@ class XGuard:
     ALLOWED_DTYPES = {"auto", "float16", "bfloat16", "float32"}
 
     def __init__(self, model_path: str = DEFAULT_MODEL, device: str = "auto", max_input_tokens: int = 8192,
-                 dtype: str = "auto"):
+                 dtype: str = "auto", *, defer_labels: bool = False):
         if dtype not in self.ALLOWED_DTYPES:
             raise ValueError(tr("msg.dtype.must.be.one.of", p0=sorted(self.ALLOWED_DTYPES)))
         self.model_path = resolve_model_source(model_path)
@@ -97,7 +97,9 @@ class XGuard:
         self._tokenizer = None
         self._label_ids = None
         self.state = "unloaded"
-        self._read_labels()
+        self.labels = {}
+        if not defer_labels:
+            self._read_labels()
 
     def _read_labels(self):
         # Startup/metadata may inspect local files, but must never contact HF.

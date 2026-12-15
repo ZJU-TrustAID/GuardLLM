@@ -4,7 +4,7 @@ const assert = require('node:assert/strict');
 const vm = require('node:vm');
 const fs = require('node:fs');
 const path = require('node:path');
-const source = fs.readFileSync(path.join(__dirname, '../src/guardrail_toolkit/static/app.js'), 'utf8');
+const source = fs.readFileSync(path.join(__dirname, '../src/guardllm/static/app.js'), 'utf8');
 const start = source.indexOf('async function waitForAuditJob(');
 const end = source.indexOf('async function cancelCurrentRequest()', start);
 function harness(replies) {
@@ -27,7 +27,7 @@ function harness(replies) {
     },
   });
   context.window = {};
-  vm.runInContext(fs.readFileSync(path.join(__dirname, '../src/guardrail_toolkit/static/lang/zh.js'), 'utf8'), context);
+  vm.runInContext(fs.readFileSync(path.join(__dirname, '../src/guardllm/static/lang/zh.js'), 'utf8'), context);
   context.t = key => context.window.UI_TEXT.zh[key] || key;
   vm.runInContext(source.slice(start, end), context);
   return {wait: context.waitForAuditJob, calls, title};

@@ -4,7 +4,7 @@ const {chromium} = require('playwright');
 const assert = require('node:assert/strict');
 const fs = require('node:fs/promises');
 const path = require('node:path');
-const assets = path.resolve(__dirname, '../src/guardrail_toolkit/static');
+const assets = path.resolve(__dirname, '../src/guardllm/static');
 (async () => {
   const browser = await chromium.launch({headless:true,
     executablePath:process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH || undefined});

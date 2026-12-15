@@ -24,6 +24,7 @@
     // extras are preserved by hub YAML's model-entry schema.
     for (const role of roles) state.models[role].extra = {...bindings[role]};
     state.env.device = bindings.guard.device;
+    if (!needed) state.guard_only = true;
     return JSON.parse(JSON.stringify(state));
   }
   function persist(state) {
@@ -41,6 +42,7 @@
   }
   function draftIssue(state) {
     for (const role of roles) {
+      if (role === 'target' && state.guard_only) continue;
       const entry = state.models[role];
       const title = role === 'guard' ? t("ui.guardrail.model") : t("ui.generation.model");
       if (entry.source === 'hf') {
@@ -227,11 +229,11 @@
         if(entry===saved.roles?.[role]?.entry||!sourceChoices[role]?.[entry.source])rememberSource(role,entry);
       }
     }
-    // Start new selections on local weights; retain explicitly saved choices.
+    // Keep an HF source when there are no weights on this machine yet.
     saved.roles ||= {};
     for(const role of roles){
       if(!saved.roles[role]?.entry){
-        saved.roles[role]={entry:{...(sourceChoices[role]?.local_path||sourceDefaults[role].local_path)}};
+        saved.roles[role]={entry:{...(data.config.models[role] || defaults[role])}};
       }
     }
     // Preserve the shared environment card's source selection and saved drafts.

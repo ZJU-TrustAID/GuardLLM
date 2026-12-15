@@ -6,10 +6,10 @@ import re
 import runpy
 
 import pytest
-from guardrail_toolkit.model import parse_output
+from guardllm.model import parse_output
 
 ROOT = Path(__file__).resolve().parents[1]
-CONTENT = ROOT / 'src/guardrail_toolkit/static/content'
+CONTENT = ROOT / 'src/guardllm/static/content'
 PACKS = {language: json.loads((CONTENT/language/'presets.json').read_text()) for language in ('zh','en')}
 CASES = [(language, case) for language, pack in PACKS.items() for case in pack['cases']]
 

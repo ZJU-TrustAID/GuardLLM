@@ -2,8 +2,8 @@ from types import SimpleNamespace
 
 import pytest
 
-from guardrail_toolkit.pipeline import GuardedChat, PipelineError
-from guardrail_toolkit.server import validate_chat_request
+from guardllm.pipeline import GuardedChat, PipelineError
+from guardllm.server import validate_chat_request
 
 
 class Guard:

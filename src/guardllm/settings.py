@@ -12,7 +12,7 @@ from threading import Lock
 from .device_inventory import inventory
 from .lifecycle import idle_minutes
 from . import model_paths
-from .model_source import resolve_local_path, resolve_model_source
+from .model_source import resolve_local_model, resolve_model_source
 
 ROLE_SECTIONS = {'guard': 'guard', 'target': 'qwen'}
 TITLES = {'guard': 'role.guard', 'target': 'role.target'}
@@ -78,7 +78,7 @@ def validate_entry(entry, role, root=None):
                   path=status.get('path') or status['target']))
     elif entry.get('source') == 'local_path':
         raw = entry.get('path', '')
-        path = resolve_local_path(raw.strip(), root) if isinstance(raw, str) and raw.strip() else None
+        path = resolve_local_model(raw.strip(), root) if isinstance(raw, str) and raw.strip() else None
         check('check.path_not_empty', path is not None)
         check('check.dir_exists', path is not None and path.is_dir())
         for filename in ['config.json', 'tokenizer_config.json']:
@@ -160,6 +160,10 @@ class EnvironmentSettings:
         with self._lock:
             config = deepcopy(self.saved)
             for role, section in ROLE_SECTIONS.items():
+                # Static audits submit only guard changes. Retain the saved
+                # generator configuration even if its files are unavailable.
+                if role == "target" and payload.get("guard_only") is True:
+                    continue
                 entry = models.get(role)
                 report = validate_entry(entry, role, self.root)
                 if not report['ok']:
@@ -168,7 +172,7 @@ class EnvironmentSettings:
                 if not isinstance(extra, dict):
                     raise ValueError(tr("msg.model.extra.must.be.an.object"))
                 value = entry['path'] if entry['source'] == 'local_path' else entry['repo']
-                config[section].update(model=str(resolve_local_path(value, self.root)) if entry['source'] == 'local_path' else value,
+                config[section].update(model=str(resolve_local_model(value, self.root)) if entry['source'] == 'local_path' else value,
                     device=device_value(extra.get('device', env.get('device', 'auto')), role), dtype=dtype,
                     idle_unload_minutes=idle_minutes(extra.get('idle_unload_minutes', 30 if role == 'guard' else 15)))
             config.update(seed=seed, _env_card=1)

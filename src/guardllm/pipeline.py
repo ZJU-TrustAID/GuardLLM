@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 from .lang import tr
+from .model_source import MissingModelFile
 from .cancellation import Cancelled, check as check_cancelled
 
 import logging
@@ -87,6 +88,8 @@ class GuardedChat:
                 "generation": tr("msg.qwen.generation.failed.check.the.model.service.or.shorten.the.inp"),
                 "output_audit": tr("msg.the.output.guardrail.audit.failed.the.generated.answer.has.no.saf"),
             }[current_stage]
+            if isinstance(exc, MissingModelFile):
+                message = f"{message} {exc}"
             result.update(status="error", error_stage=current_stage, decision_basis=message)
             event("error", current_stage, reason=message)
             raise PipelineError(message, result) from exc

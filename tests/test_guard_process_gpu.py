@@ -17,8 +17,8 @@ from urllib.request import Request, ProxyHandler, build_opener
 
 import pytest
 
-from guardrail_toolkit.guard_process import ManagedXGuard
-from guardrail_toolkit.server import make_server
+from guardllm.guard_process import ManagedXGuard
+from guardllm.server import make_server
 
 pytestmark = pytest.mark.skipif(os.environ.get("GUARDRAIL_WORKER_GPU_SMOKE") != "1",
                                 reason="opt-in real XGuard GPU process acceptance")
@@ -185,7 +185,7 @@ model.save_pretrained(root)
     subprocess.run([sys.executable, "-c", script, str(tmp_path)], check=True,
                    env={**os.environ, "CUDA_VISIBLE_DEVICES": ""}, timeout=60)
     guard = ManagedXGuard(str(tmp_path), devices[0], dtype="float32")
-    from guardrail_toolkit.lifecycle import ModelLifecycle
+    from guardllm.lifecycle import ModelLifecycle
     lifecycle = ModelLifecycle(guard)
     report = []
     old_pid = None

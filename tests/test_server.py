@@ -6,7 +6,7 @@ from urllib.request import ProxyHandler, Request, build_opener
 
 import pytest
 
-from guardrail_toolkit.server import make_server, validate_request
+from guardllm.server import make_server, validate_request
 
 # Local test traffic must not inherit the workstation's outbound proxy.
 urlopen = build_opener(ProxyHandler({})).open

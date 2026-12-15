@@ -1,7 +1,7 @@
 // NODE_PATH=/path/to/node_modules CHROMIUM_PATH=/path/to/chrome node tests/environment.browser.cjs
 const puppeteer=require('puppeteer');
 const fs=require('node:fs/promises');const path=require('node:path');const assert=require('node:assert/strict');
-const assets=path.resolve(__dirname,'../src/guardrail_toolkit/static');
+const assets=path.resolve(__dirname,'../src/guardllm/static');
 const recordings=JSON.parse(require('node:fs').readFileSync(path.resolve(__dirname,'../examples/replay/recordings.json'),'utf8'));
 const examples=JSON.parse(require('node:fs').readFileSync(path.join(assets,'content/zh/examples.json'),'utf8'));
 const staticRecord=stage=>recordings.cases.find(r=>r.id===(stage==='input'?'static-input':'static-refusal'));

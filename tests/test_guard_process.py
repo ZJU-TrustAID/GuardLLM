@@ -10,18 +10,18 @@ import time
 
 import pytest
 
-from guardrail_toolkit.guard_process import ManagedXGuard
-from guardrail_toolkit.lang import request_context
-from guardrail_toolkit.lifecycle import ModelLifecycle
+from guardllm.guard_process import ManagedXGuard
+from guardllm.lang import request_context
+from guardllm.lifecycle import ModelLifecycle
 from test_lifecycle import Model, Clock, Timer
 
 
 FAKE_WORKER = '''
 import json, os, signal, socket, subprocess, sys, time
 from pathlib import Path
-from guardrail_toolkit.guard_worker import serve
-from guardrail_toolkit.model import XGuard, GuardrailResult
-from guardrail_toolkit.lang import current_lang
+from guardllm.guard_worker import serve
+from guardllm.model import XGuard, GuardrailResult
+from guardllm.lang import current_lang
 
 class Fake(XGuard):
     def metadata(self):
@@ -256,7 +256,7 @@ def test_owner_killed_leaves_no_worker_or_descendant(worker, busy):
     owner_script.write_text('''
 import json, sys, time
 from pathlib import Path
-from guardrail_toolkit.guard_process import ManagedXGuard
+from guardllm.guard_process import ManagedXGuard
 root, script, busy = sys.argv[1:]
 g = ManagedXGuard(root, 'cuda:5')
 g._command = lambda fd: [sys.executable, script, str(fd)]
@@ -284,7 +284,7 @@ def test_web_import_and_metadata_never_import_torch(worker):
     _, root, _ = worker
     script = '''
 import sys
-from guardrail_toolkit.server import ManagedXGuard
+from guardllm.server import ManagedXGuard
 g=ManagedXGuard(sys.argv[1], 'cuda:5')
 assert not g.metadata()['loaded']
 assert 'torch' not in sys.modules and 'transformers' not in sys.modules

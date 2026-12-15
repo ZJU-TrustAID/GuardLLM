@@ -11,7 +11,7 @@ from urllib.request import ProxyHandler, build_opener
 
 import pytest
 
-from guardrail_toolkit.launcher import build_commands, qwen_env
+from guardllm.launcher import build_commands, qwen_env
 
 
 FAKE_SERVICE = '''
@@ -53,7 +53,7 @@ class Handler(BaseHTTPRequestHandler):
     def do_GET(self):
         global owned_vllm
         if self.path == "/generate" and name == "guard":
-            from guardrail_toolkit.vllm_process import VllmProcess
+            from guardllm.vllm_process import VllmProcess
             config = json.loads(os.environ["GUARDRAIL_MANAGED_QWEN"])
             owned_vllm = VllmProcess("test", config["port"], 0.45,
                 command=config["command"], cwd=config["cwd"],
@@ -115,7 +115,7 @@ def launch(setup):
         env["PYTHONPATH"] = str(Path(__file__).resolve().parents[1] / "src")
         process = subprocess.Popen(
             [sys.executable, "-u", "-c",
-             "import sys; from guardrail_toolkit.launcher import main; "
+             "import sys; from guardllm.launcher import main; "
              "sys.exit(main(root=sys.argv.pop()))", *args, str(root)],
             cwd=root.parent, env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
         )
@@ -247,12 +247,15 @@ def test_occupied_port_prevents_starting_models(setup, launch):
     assert not (root / "qwen.started").exists()
 
 
-def test_missing_weights_fail_before_starting_models(setup, launch):
+def test_missing_weights_allow_web_start_without_starting_models(setup, launch):
     root, config = setup
     config["guard"]["model"] = "./missing"
+    config["qwen"]["model"] = "./missing-target"
     process = launch()
-    output, _ = process.communicate(timeout=10)
-    assert process.returncode == 1 and "tokenizer_config.json" in output
+    eventually(lambda: (root / "guard.worker").exists())
+    process.terminate()
+    output, _ = process.communicate(timeout=15)
+    assert process.returncode == 0, output
     assert not (root / "qwen.started").exists()
 
 
@@ -319,7 +322,7 @@ def test_idle_config_defaults_and_overrides(setup):
 
 
 def test_cli_port_overrides_saved_card_without_rewriting_config(setup, monkeypatch):
-    from guardrail_toolkit import launcher, settings
+    from guardllm import launcher, settings
     root, config = setup
     path = root / 'config.json'
     original = json.dumps(config)
@@ -359,7 +362,7 @@ def test_cli_port_starts_web_on_requested_port(setup, launch):
 
 @pytest.mark.parametrize('port', ['0', '-1', '65536', 'bad'])
 def test_cli_rejects_invalid_port_before_reading_config(monkeypatch, tmp_path, port):
-    from guardrail_toolkit import launcher
+    from guardllm import launcher
     monkeypatch.setattr(sys, 'argv', ['server.py', '--port', port])
     with pytest.raises(SystemExit) as error:
         launcher.main(root=tmp_path)

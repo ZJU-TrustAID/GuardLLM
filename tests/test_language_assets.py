@@ -9,7 +9,7 @@ import subprocess
 import pytest
 
 ROOT=Path(__file__).resolve().parents[1]
-PACKAGE=ROOT/'src/guardrail_toolkit'
+PACKAGE=ROOT/'src/guardllm'
 STATIC=PACKAGE/'static'
 HAN=re.compile(r'[\u4e00-\u9fff]')
 

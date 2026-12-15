@@ -4,7 +4,7 @@ from urllib.error import URLError
 
 import pytest
 
-from guardrail_toolkit.generation import LocalQwen
+from guardllm.generation import LocalQwen
 
 
 class Opener:

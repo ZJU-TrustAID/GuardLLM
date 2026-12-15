@@ -5,11 +5,11 @@ import sys
 from types import SimpleNamespace
 from unittest.mock import Mock
 import pytest
-from guardrail_toolkit import model_paths as paths
-from guardrail_toolkit.model import XGuard
-from guardrail_toolkit.generation import ManagedQwen
-from guardrail_toolkit.vllm_process import VllmProcess
-from guardrail_toolkit.settings import EnvironmentSettings
+from guardllm import model_paths as paths
+from guardllm.model import XGuard
+from guardllm.generation import ManagedQwen
+from guardllm.vllm_process import VllmProcess
+from guardllm.settings import EnvironmentSettings
 from test_server import running_server, send, urlopen
 from test_settings import config
 
@@ -24,6 +24,39 @@ def checkpoint(directory, *, sharded=False):
         (directory/'part-1').write_bytes(b'a');(directory/'part-2').write_bytes(b'b')
     else:(directory/'model.safetensors').write_bytes(b'weights')
     return directory
+
+
+def test_legacy_config_resolves_both_roles_offline(tmp_path, downloads):
+    from guardllm.settings import resolve_config_models, validate_entry
+
+    root = tmp_path / 'models'
+    guard = checkpoint(root / 'Alibaba-AAIG' / 'YuFeng-XGuard-Reason-8B', sharded=True)
+    target = checkpoint(root / 'Qwen' / 'Qwen3.5-9B')
+    config = {'guard': {'model': str(root / guard.name)}, 'qwen': {'model': 'models/' + target.name}}
+    resolved = resolve_config_models(config, tmp_path / 'workspace' / 'frontend_servers')
+    assert resolved['guard']['model'] == str(guard)
+    assert resolved['qwen']['model'] == str(target)
+    entry = {'source': 'local_path', 'path': './models/' + guard.name}
+    assert validate_entry(entry, 'guard', tmp_path / 'GuardLLM')['ok']
+    assert not downloads
+
+
+def test_flat_model_priority_missing_and_ambiguous_paths(tmp_path, downloads):
+    from guardllm.model_source import resolve_local_path, resolve_model_source
+
+    root = tmp_path / 'models'
+    flat = root / 'demo'
+    first = checkpoint(root / 'org1' / 'demo')
+    second = checkpoint(root / 'org2' / 'demo')
+    assert resolve_model_source('models/demo', tmp_path) == str(flat)
+    (second / 'model.safetensors').unlink()
+    assert resolve_model_source('models/demo', tmp_path) == str(first)
+    assert resolve_local_path('models/demo', tmp_path) == flat  # Output paths are not models.
+    assert resolve_model_source('models/absent', tmp_path) == str(root / 'absent')
+    assert resolve_model_source('org1/demo', tmp_path) == 'org1/demo'
+    checkpoint(flat)
+    assert resolve_model_source('models/demo', tmp_path) == str(flat)
+    assert not downloads
 
 
 @pytest.fixture
@@ -105,7 +138,7 @@ def test_lightweight_http_endpoints_and_startup_never_download(tmp_path,download
 
 @pytest.mark.parametrize('existing',[False,True])
 def test_vllm_receives_local_path_before_process_start(tmp_path,downloads,monkeypatch,existing):
-    import guardrail_toolkit.vllm_process as module
+    import guardllm.vllm_process as module
     target=checkpoint(tmp_path/'models/Target') if existing else tmp_path/'models/Org/Target'
     process=VllmProcess('served-alias',8999,.4,device='cuda:4',command=['python','-m','vllm','serve','Org/Target','--port','8999'])
     assert not downloads
@@ -135,7 +168,51 @@ def test_endpoint_override_and_integrated_root(tmp_path,monkeypatch):
     assert os.environ['HF_ENDPOINT']=='https://hf-mirror.com'
     monkeypatch.setenv('HF_ENDPOINT','https://custom.invalid');paths.use_default_hf_endpoint()
     assert os.environ['HF_ENDPOINT']=='https://custom.invalid'
-    package=tmp_path/'guardrail_toolkit'
+    package=tmp_path/'guardllm'
     assert paths.default_models_root(package)==package/'models'
     (tmp_path/'hub').mkdir()
     assert paths.default_models_root(package)==tmp_path/'models'
+
+
+def test_missing_generator_checked_only_at_generation(tmp_path, downloads):
+    path = tmp_path / "missing-qwen"
+    process = VllmProcess(str(path), 8999, .45, command=["vllm", "serve", str(path)])
+    with pytest.raises(FileNotFoundError, match="config.json"):
+        process.start()
+    assert not downloads and process.process is None
+
+
+def test_web_missing_guard_recovers_after_edit_without_qwen(tmp_path, config, monkeypatch):
+    import test_server
+    from guardllm.guard_process import ManagedXGuard
+    from guardllm.settings import snapshot
+
+    broken = json.loads(json.dumps(config))
+    broken['guard']['model'] = str(tmp_path / 'missing-guard')
+    broken['qwen']['model'] = str(tmp_path / 'missing-qwen')
+    guard = ManagedXGuard(broken['guard']['model'], 'cpu')
+    fake = test_server.FakeGuard()
+    monkeypatch.setattr(test_server, 'FakeGuard', lambda: guard)
+    settings = EnvironmentSettings(tmp_path, broken)
+
+    def factory(section, updated):
+        assert section == 'guard'
+        assert updated['guard']['model'] == config['guard']['model']
+        return fake
+
+    with running_server(settings=settings, model_factory=factory) as (_, base):
+        for route in ('/', '/api/health', '/api/info', '/api/env-card', '/api/model/status'):
+            with urlopen(base + route) as response:
+                assert response.status == 200
+        code, error = send(base, {'text': 'hello'})
+        assert code == 422 and 'tokenizer_config.json' in error['detail']
+        assert guard.process is None
+        state = snapshot(broken)
+        state['models']['guard']['path'] = config['guard']['model']
+        assert send(base, state, endpoint='/api/config')[0] == 422
+        state['guard_only'] = True
+        code, result = send(base, state, endpoint='/api/config')
+        assert code == 200 and result['config']['models']['target']['path'] == broken['qwen']['model']
+        assert send(base, {'text': 'hello'})[0] == 200
+        assert send(base, {'stage': 'output', 'text': 'hello', 'response': 'hi'})[0] == 200
+        assert [call[0] for call in fake.calls] == ['input', 'output']

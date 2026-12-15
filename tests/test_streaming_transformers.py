@@ -8,7 +8,7 @@ def test_actual_transformers_generate_emits_explanation_before_return(tmp_path):
     torch=pytest.importorskip('torch')
     transformers=pytest.importorskip('transformers')
     tokenizers=pytest.importorskip('tokenizers')
-    from guardrail_toolkit.model import XGuard
+    from guardllm.model import XGuard
     from tokenizers.models import WordLevel
     from tokenizers.pre_tokenizers import WhitespaceSplit
     vocab={'<pad>':0,'<eos>':1,'sec':2,'dw':3,'<explanation>':4,'safe':5,'request':6,'</explanation>':7,'hello':8}

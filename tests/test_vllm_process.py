@@ -8,8 +8,8 @@ from threading import Event
 
 import pytest
 
-from guardrail_toolkit.generation import LocalQwen, ManagedQwen
-from guardrail_toolkit.vllm_process import VllmProcess
+from guardllm.generation import LocalQwen, ManagedQwen
+from guardllm.vllm_process import VllmProcess
 from test_launcher import FAKE_SERVICE, eventually
 
 

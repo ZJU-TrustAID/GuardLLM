@@ -85,7 +85,7 @@
   "msg.qwen.inference.failed.check.the.model.service.logs": "Qwen 服务推理失败，请检查模型服务日志",
   "msg.qwen.is.not.ready.or.the.request.timed.out.try.again.later": "Qwen 服务尚未就绪或请求超时，请稍后重试",
   "msg.qwen.did.not.return.a.valid.text.answer.no.output.audit.was.run": "Qwen 未返回有效的文本回答，未执行输出审计",
-  "msg.the.vllm.command.is.unavailable.full.mode.requires.the.adapter.to": "当前环境找不到 vllm 命令；full 模式需要在 guardrail 环境中运行适配器",
+  "msg.the.vllm.command.is.unavailable.full.mode.requires.the.adapter.to": "当前环境找不到 vllm 命令；full 模式需要在 guardllm 环境中运行适配器",
   "msg.qwen.port.is.occupied.by.an.external.service.choose.another.port": "Qwen 端口 {p0} 已被外部服务占用，请修改端口；不会接管外部进程",
   "msg.the.service.is.stopping.vllm.startup.was.cancelled": "服务正在停止，已取消 vLLM 启动",
   "msg.vllm.startup.failed.exit.code.check.the.vllm.logs": "vLLM 启动失败（退出码 {p0}），请查看 vLLM 日志",

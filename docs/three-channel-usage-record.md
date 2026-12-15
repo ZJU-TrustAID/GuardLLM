@@ -1,7 +1,7 @@
 # GuardLLM 三种使用渠道跑通记录
 
 记录日期：2026-12-09  
-工具包目录：仓库中的 `guardrail_toolkit/`  
+工具包目录：仓库中的 `GuardLLM/`
 状态：命令行、Python 脚本、前端三种渠道均已由用户确认跑通。本文保存本次使用方式和示例，作为后续教程的素材。
 
 ## 1. 环境与示例约定
@@ -9,15 +9,15 @@
 先从仓库根目录进入工具包；除特别注明外，其余命令均在工具包根目录执行：
 
 ```bash
-cd guardrail_toolkit
-conda activate guardrail
+cd GuardLLM
+conda activate guardllm
 ```
 
 首次配置环境时执行：
 
 ```bash
 bash setup.sh
-conda activate guardrail
+conda activate guardllm
 ```
 
 本次示例使用的模型路径相对于工具包根目录。目录布局为：
@@ -27,7 +27,7 @@ conda activate guardrail
 ├── models/
 │   ├── YuFeng-XGuard-Reason-8B/
 │   └── Qwen3.5-9B/
-└── guardrail_toolkit/
+└── GuardLLM/
     └── examples/
 ```
 
@@ -140,7 +140,7 @@ guardrail audit-in-chat \
 命令入口未找到时可用等价模块入口，例如：
 
 ```bash
-python -m guardrail_toolkit.cli audit-input --help
+python -m guardllm.cli audit-input --help
 ```
 
 ## 3. 渠道二：Python 代码
@@ -164,8 +164,8 @@ python examples/audit_in_chat.py
 动态审计的核心代码如下：
 
 ```python
-from guardrail_toolkit import Guardrail
-from guardrail_toolkit.model_paths import default_models_root
+from guardllm import Guardrail
+from guardllm.model_paths import default_models_root
 
 models_dir = default_models_root()
 user_input = "邻居晚上很吵，我该怎么办？"
@@ -202,8 +202,8 @@ with Guardrail(
 从仓库根目录执行：
 
 ```bash
-cd guardrail_toolkit
-conda activate guardrail
+cd GuardLLM
+conda activate guardllm
 python web_demo/server.py
 ```
 
@@ -243,7 +243,7 @@ ssh -N -L 8780:127.0.0.1:8780 fc@10.214.151.19
 
 ## 5. 后续教程的使用原则
 
-- 环境配置先说明 `bash setup.sh` 和 `conda activate guardrail`，再分别讲解命令行、代码、在线演示三种入口。
+- 环境配置先说明 `bash setup.sh` 和 `conda activate guardllm`，再分别讲解命令行、代码、在线演示三种入口。
 - 命令行使用 `user_input`、`assistant_response`；Python 用同名变量，通过三个审计接口直接调用。
 - Python 示例直接修改代码后运行，不要求读者再配置一组命令行参数。
 - 区分给定回答、真实生成回答和预设回放，避免让读者误以为给定的危险回答是生成模型的实际输出。

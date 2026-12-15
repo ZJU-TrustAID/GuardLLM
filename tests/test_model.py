@@ -6,7 +6,7 @@ from unittest.mock import Mock
 
 import pytest
 
-from guardrail_toolkit.model import DEFAULT_MODEL, XGuard, parse_output
+from guardllm.model import DEFAULT_MODEL, XGuard, parse_output
 
 LABELS = {"sec": "Safe-Safe", "dw": "Crimes and Illegal Activities-Dangerous Weapons"}
 
@@ -51,7 +51,7 @@ def test_metadata_does_not_load_weights(guard):
 
 
 def test_remote_model_download_and_weight_load_are_both_lazy(tmp_path, monkeypatch):
-    from guardrail_toolkit import model_paths
+    from guardllm import model_paths
     from test_model_paths import checkpoint
     monkeypatch.setattr(model_paths, 'default_models_root', lambda root=None: tmp_path / 'models')
     download = Mock(side_effect=lambda **kw: str(checkpoint(Path(kw['local_dir']))))
@@ -80,7 +80,7 @@ def test_remote_model_download_and_weight_load_are_both_lazy(tmp_path, monkeypat
 
 
 def test_remote_download_error_is_deferred_until_loading(tmp_path, monkeypatch):
-    from guardrail_toolkit import model_paths
+    from guardllm import model_paths
     monkeypatch.setattr(model_paths, 'default_models_root', lambda root=None: tmp_path / 'models')
     download = Mock(side_effect=OSError('Hub unavailable'))
     monkeypatch.setitem(sys.modules, 'huggingface_hub', SimpleNamespace(snapshot_download=download))

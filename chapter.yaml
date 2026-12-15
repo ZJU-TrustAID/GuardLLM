@@ -8,7 +8,7 @@ enabled: true
 brief: 安全护栏（5-2）：YuFeng-XGuard 输入/输出护栏 + Qwen 生成的实验台（审计判定、29 类分数、判断解释）。
 
 setup:
-  conda_env: guardrail
+  conda_env: guardllm
   script: setup.sh
   timeout: 7200
 
@@ -18,7 +18,7 @@ frontend:
   server:
     resolve_device_in_chapter: true
     # 复用 guardrail 自己的统一启动器（轻量网页，Qwen/XGuard 按需加载）。
-    command: ["{conda}", "run", "--no-capture-output", "-n", "guardrail", "python", "start.py", "--config", "{config}"]
+    command: ["{conda}", "run", "--no-capture-output", "-n", "guardllm", "python", "start.py", "--config", "{config}"]
     port: 8782
     ready_path: /api/health
     timeout: 3600
@@ -50,7 +50,7 @@ frontend:
 
 backend:
   # 一次性执行：适配器自管 vLLM 子进程（full 模式），输入/输出端模式不需要 Qwen。
-  command: ["{conda}", "run", "--no-capture-output", "-n", "guardrail", "python", "-m", "guardrail_toolkit.hub_adapter",
+  command: ["{conda}", "run", "--no-capture-output", "-n", "guardllm", "python", "-m", "guardllm.hub_adapter",
             "--config", "{yaml}", "--output-dir", "{output_dir}"]
   timeout: 7200
 
@@ -60,12 +60,12 @@ models:
     accepts: [local_path, hf]
     required: true
     requires: [tokenizer_config.id2risk]
-    default: {source: local_path, path: "models/YuFeng-XGuard-Reason-8B"}
+    default: {source: hf, repo: "Alibaba-AAIG/YuFeng-XGuard-Reason-8B"}
   - role: target
     title: 生成模型（Qwen 系）
     accepts: [local_path, hf]
     required: true
-    default: {source: local_path, path: "models/Qwen3.5-9B"}
+    default: {source: hf, repo: "Qwen/Qwen3.5-9B"}
 
 params:
   - {key: mode, type: enum, options: [full, input, output], default: full, title: 审计模式}

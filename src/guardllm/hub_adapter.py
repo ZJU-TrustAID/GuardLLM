@@ -3,7 +3,7 @@
 Invoked by the TrustLLM hub as a subprocess inside this package's own
 environment::
 
-    python -m guardrail_toolkit.hub_adapter --config <hub.yaml> --output-dir <session dir>
+    python -m guardllm.hub_adapter --config <hub.yaml> --output-dir <session dir>
 
 Modes (chapter_params.mode):
 - ``full``  — 输入审计 → Qwen 生成 → 输出审计。The adapter starts its own
@@ -114,9 +114,9 @@ def _audit_blocks(result: dict[str, Any]) -> list[dict[str, Any]]:
 
 
 def run(config: dict[str, Any], output_dir: Path) -> int:
-    from guardrail_toolkit.generation import LocalQwen
-    from guardrail_toolkit.model import XGuard
-    from guardrail_toolkit.pipeline import GuardedChat, PipelineError
+    from guardllm.generation import LocalQwen
+    from guardllm.model import XGuard
+    from guardllm.pipeline import GuardedChat, PipelineError
 
     params = config.get("chapter_params") or {}
     common = config.get("common") or {}
@@ -238,7 +238,7 @@ def _blocks_markdown(result: dict[str, Any]) -> str:
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description="TrustLLM hub adapter for guardrail-toolkit")
+    parser = argparse.ArgumentParser(description="TrustLLM hub adapter for guardllm")
     parser.add_argument("--config", required=True, help="Hub YAML configuration")
     parser.add_argument("--output-dir", required=True, help="Output directory (Hub session directory)")
     args = parser.parse_args(argv)

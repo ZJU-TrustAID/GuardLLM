@@ -8,9 +8,9 @@ import sys
 import pytest
 import yaml
 
-from guardrail_toolkit import api, cli, launcher
-from guardrail_toolkit.model_source import resolve_model_source
-from guardrail_toolkit.settings import EnvironmentSettings, snapshot, validate_entry
+from guardllm import api, cli, launcher
+from guardllm.model_source import resolve_model_source
+from guardllm.settings import EnvironmentSettings, snapshot, validate_entry
 from test_public_api import Guard
 from test_server import running_server, send
 from test_settings import config
@@ -124,7 +124,7 @@ def test_explicit_missing_local_path_stays_local(tmp_path, monkeypatch):
 
 
 def test_shipped_relative_templates_resolve_into_the_toolkit(monkeypatch, tmp_path):
-    from guardrail_toolkit.settings import resolve_config_models
+    from guardllm.settings import resolve_config_models
     root = Path(__file__).resolve().parents[1]
     monkeypatch.chdir(tmp_path)
     for name in ('input', 'output', 'chat', 'chat_local'):

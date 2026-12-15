@@ -1,6 +1,6 @@
 """Run from the toolkit root: python examples/audit_in_chat.py"""
-from guardrail_toolkit import Guardrail
-from guardrail_toolkit.model_paths import default_models_root
+from guardllm import Guardrail
+from guardllm.model_paths import default_models_root
 
 
 def show_progress(event):

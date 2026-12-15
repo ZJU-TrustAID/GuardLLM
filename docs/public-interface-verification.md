@@ -62,7 +62,7 @@ python -m pytest tests -q \
 
 ## 2026-12-09 独立启动入口统一
 
-新增 `web_demo/server.py`，复用 `guardrail_toolkit.launcher.main`，显式以工具包根目录解析配置与模型路径；既有 `start.py`、Hub 和 systemd 入口保留。同步更新 README、四部分使用指南及教材中安全护栏的启动命令。
+新增 `web_demo/server.py`，复用 `guardllm.launcher.main`，显式以工具包根目录解析配置与模型路径；既有 `start.py`、Hub 和 systemd 入口保留。同步更新 README、四部分使用指南及教材中安全护栏的启动命令。
 
 验证：两个入口的 `--help` 可用，启动器测试 18 passed。复制新入口到包含空格的隔离项目并链接同一份源码，从外部工作目录启动，验证相对 `--config`、页面与健康接口、零模型加载、Ctrl+C 退出子进程及端口释放。
 

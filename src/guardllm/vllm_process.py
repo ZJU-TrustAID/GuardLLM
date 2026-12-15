@@ -14,7 +14,7 @@ import time
 from urllib.request import ProxyHandler, build_opener
 
 from .model_paths import resolve_model_path, ModelLoadProgress, DEFAULT_HF_ENDPOINT
-from .model_source import resolve_model_source
+from .model_source import require_local_model_file, resolve_model_source
 
 DEFAULT_SERVED_NAME = "qwen3.5-9b"
 VLLM_READY_TIMEOUT = 3600
@@ -85,6 +85,7 @@ class VllmProcess:
         if self.stop_event is not None and self.stop_event.is_set():
             raise RuntimeError(tr("msg.the.service.is.stopping.vllm.startup.was.cancelled"))
         if self.requested_model is not None:
+            require_local_model_file(self.requested_model, "config.json")
             self.load_progress.reset()
             if current() is not None:
                 from .snapshot_worker import resolve_in_worker

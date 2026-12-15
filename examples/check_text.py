@@ -1,6 +1,6 @@
 """Run from the project root: python examples/check_text.py."""
 import json
-from guardrail_toolkit import XGuard
+from guardllm import XGuard
 
 # Load once; reuse the same object for subsequent checks.
 guard = XGuard()

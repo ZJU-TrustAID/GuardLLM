@@ -43,7 +43,7 @@ def main():
     parser.add_argument('--job-timeout', type=float, default=1800)
     args = parser.parse_args()
     args.inputs = args.inputs or ROOT / f'examples/replay/inputs.{args.lang}.json'
-    destination = args.output_dir or ROOT / 'src/guardrail_toolkit/static/content' / args.lang
+    destination = args.output_dir or ROOT / 'src/guardllm/static/content' / args.lang
     base = args.base_url.rstrip('/')+'/'
     opener = build_opener(ProxyHandler({}))
 

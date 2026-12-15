@@ -85,7 +85,7 @@
   "msg.qwen.inference.failed.check.the.model.service.logs": "Qwen inference failed. Check the model service logs.",
   "msg.qwen.is.not.ready.or.the.request.timed.out.try.again.later": "Qwen is not ready or the request timed out. Try again later.",
   "msg.qwen.did.not.return.a.valid.text.answer.no.output.audit.was.run": "Qwen did not return a valid text answer. No output audit was run.",
-  "msg.the.vllm.command.is.unavailable.full.mode.requires.the.adapter.to": "The vllm command is unavailable. Full mode requires the adapter to run in the guardrail environment.",
+  "msg.the.vllm.command.is.unavailable.full.mode.requires.the.adapter.to": "The vllm command is unavailable. Full mode requires the adapter to run in the guardllm environment.",
   "msg.qwen.port.is.occupied.by.an.external.service.choose.another.port": "Qwen port {p0} is occupied by an external service. Choose another port; external processes are not managed here.",
   "msg.the.service.is.stopping.vllm.startup.was.cancelled": "The service is stopping; vLLM startup was cancelled",
   "msg.vllm.startup.failed.exit.code.check.the.vllm.logs": "vLLM startup failed (exit code {p0}). Check the vLLM logs.",

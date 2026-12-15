@@ -8,8 +8,8 @@ import time
 
 import pytest
 
-from guardrail_toolkit.guard_process import ManagedXGuard
-from guardrail_toolkit.server import make_server
+from guardllm.guard_process import ManagedXGuard
+from guardllm.server import make_server
 from test_server import send, urlopen
 from test_guard_process_gpu import gpu_processes, eventually
 

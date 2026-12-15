@@ -3,8 +3,8 @@ from types import SimpleNamespace
 
 import pytest
 
-from guardrail_toolkit import AuditReport, Guardrail
-from guardrail_toolkit import api, cli
+from guardllm import AuditReport, Guardrail
+from guardllm import api, cli
 
 
 class Guard:
@@ -184,7 +184,7 @@ def test_external_generator_is_not_stopped(monkeypatch):
 
 def test_console_is_english_without_changing_request_language(monkeypatch,capsys):
     import re
-    from guardrail_toolkit import lang
+    from guardllm import lang
     monkeypatch.setenv('TRUSTLLM_LANG','zh')
     assert lang.env_lang()=='zh'
     with lang.request_context('zh'):

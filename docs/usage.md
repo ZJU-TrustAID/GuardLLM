@@ -8,7 +8,7 @@ GuardLLM 使用 YuFeng XGuard 进行输入、输出安全审计。静态审计�
 
 ```bash
 bash setup.sh
-conda activate guardrail
+conda activate guardllm
 ```
 
 安装脚本创建 Python 环境、安装依赖并自检，不启动服务、不下载权重。前端不需要安装 Node.js。已有环境可重复运行脚本补装依赖；代码更新后，运行 `python -m pip install -e .` 可更新命令入口。
@@ -74,14 +74,14 @@ guardrail audit-input --config examples/cli/input.yaml \
   --format json --out outputs/input_audit.json > outputs/stdout.json
 ```
 
-这里 stdout 仅包含 JSON，保存提示和进度均在 stderr。也可使用 `python -m guardrail_toolkit.cli` 代替 `guardrail`。
+这里 stdout 仅包含 JSON，保存提示和进度均在 stderr。也可使用 `python -m guardllm.cli` 代替 `guardrail`。
 
 ## 3. Python 代码调用
 
 ### 静态审计
 
 ```python
-from guardrail_toolkit import Guardrail
+from guardllm import Guardrail
 
 with Guardrail(
     guard_model="Alibaba-AAIG/YuFeng-XGuard-Reason-8B",
@@ -102,7 +102,7 @@ with Guardrail(
 ### 动态审计
 
 ```python
-from guardrail_toolkit import Guardrail
+from guardllm import Guardrail
 
 with Guardrail(
     guard_model="Alibaba-AAIG/YuFeng-XGuard-Reason-8B",
@@ -143,7 +143,7 @@ python examples/audit_in_chat.py
 ## 4. 独立在线演示启动及 Demo 介绍
 
 ```bash
-conda activate guardrail
+conda activate guardllm
 python web_demo/server.py
 ```
 
