@@ -5,7 +5,7 @@
 ```bash
 bash setup.sh                 # 首次安装或补装依赖
 conda activate guardllm
-python web_demo/server.py
+python web_demo/server.py --port 8766
 ```
 
 浏览器访问 `http://127.0.0.1:8766`。没有模型文件也可以打开网页、浏览预设回放和修改配置。静态输入或输出审计只需要 XGuard，实际生成回答时才加载 Qwen。若本地模型路径失效，可在环境配置中修正路径或切换到 Hugging Face 仓库，保存后重试。
@@ -13,7 +13,7 @@ python web_demo/server.py
 默认优先读取工具包根目录的 `config.local.json`，不存在时读取 `config.json`。也可指定完整配置：
 
 ```bash
-python web_demo/server.py --config my-config.json
+python web_demo/server.py --port 8766 --config my-config.json
 ```
 
 如需指定网页端口：

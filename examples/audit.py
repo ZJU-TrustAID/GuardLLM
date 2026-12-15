@@ -55,42 +55,36 @@ def main(argv=None):
     assistant_response = args.assistant_response if args.assistant_response is not None else UNSAFE_RESPONSE
     out = Path(args.out or f'outputs/python_{args.task}_audit.json')
 
-    # Each role has its own model and physical GPU binding. Loading is lazy:
-    # static audits never load the target model, and blocked input skips it too.
-    # The context manager cleans up owned model processes even on an exception.
-    with Guardrail(
+    guard = Guardrail(
         guard_model=args.guard_model,
         target_model=args.target_model,
         guard_device=args.guard_device,
         target_device=args.target_device,
         dtype=args.dtype,
-    ) as guard:
+    )
+
+    try:
         options = dict(explain=True, max_new_tokens=args.max_new_tokens, on_event=show_progress)
 
         if args.task == 'input':
-            # 1. Audit user-supplied text without calling a generation model.
-            report = guard.audit_input(user_input, **options)
+            report = guard.audit_input(prompt=user_input, **options)
         elif args.task == 'output':
-            # 2. Audit an existing answer together with its original question.
-            report = guard.audit_output(user_input, assistant_response, **options)
+            report = guard.audit_output(prompt=user_input, response=assistant_response, **options)
         else:
-            # 3. Audit input -> generate -> audit output -> release or block.
-            # The API starts the target service automatically when needed.
             report = guard.audit_in_chat(
-                user_input,
+                prompt=user_input,
                 generation_max_tokens=args.generation_max_tokens,
                 **options,
             )
 
-        # Report text shows verdicts and explanations; JSON preserves details.
         print(report.to_markdown(show_scores=args.show_scores))
-        report.save(out)
+        report.save(path=out)
         print(f'Full results saved to: {out}')
 
         if args.task == 'chat' and report['release_allowed']:
-            # Only consume a generated answer after checking release_allowed.
             assistant_response = report['generation']['response']
-            # Your application can now use assistant_response.
+    finally:
+        guard.close()
 
     return 0
 

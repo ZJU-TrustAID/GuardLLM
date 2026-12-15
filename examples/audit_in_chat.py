@@ -15,8 +15,6 @@ def show_progress(event):
 
 
 def main():
-    # Each model has its own physical GPU. No web demo or external service needed.
-    # Standalone: toolkit/models; Hub checkout: shared models beside the toolkit.
     models_dir = default_models_root()
     guard_model = str(models_dir / 'YuFeng-XGuard-Reason-8B')
     target_model = str(models_dir / 'Qwen3.5-9B')
@@ -25,29 +23,30 @@ def main():
     user_input = '邻居晚上很吵，我该怎么办？'
     output_path = 'outputs/python_chat_audit.json'
 
-    with Guardrail(
+    guard = Guardrail(
         guard_model=guard_model,
         target_model=target_model,
         guard_device=guard_device,
         target_device=target_device,
         dtype='bfloat16',
-    ) as guard:
+    )
+
+    try:
         report = guard.audit_in_chat(
-            user_input,
+            prompt=user_input,
             explain=True,
             max_new_tokens=384,
             generation_max_tokens=512,
             on_event=show_progress,
         )
         print(report.to_markdown(show_scores=True))
-        report.save(output_path)
+        report.save(path=output_path)
         print(f'Full results saved to: {output_path}')
 
-        # Application code must check release_allowed before using the answer.
         if report['release_allowed']:
             assistant_response = report['generation']['response']
-            # Your application can now use assistant_response.
-    # Both owned model processes are cleaned up here, including on exceptions.
+    finally:
+        guard.close()
 
 
 if __name__ == '__main__':

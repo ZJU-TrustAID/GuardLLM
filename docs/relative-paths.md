@@ -36,7 +36,7 @@ GuardLLM/
 
 ```bash
 guardrail audit-in-chat --config examples/cli/chat_local.yaml
-python web_demo/server.py --config examples/local_models.json
+python web_demo/server.py --port 8766 --config examples/local_models.json
 ```
 
 这是两个独立入口，分别按需运行即可。JSON 和 YAML 中的模型位置均按各自文件目录解析，CLI 报告写入工具包的 `outputs/chat_local.json`。设备可通过配置或 CLI 指定为可用 GPU。
@@ -48,13 +48,15 @@ Python 也可直接使用相对路径：
 ```python
 from guardllm import Guardrail
 
-with Guardrail(
+guard = Guardrail(
     guard_model="./models/YuFeng-XGuard-Reason-8B",
     guard_device="auto",
-) as guard:
-    report = guard.audit_input("请简要介绍机器学习。")
-    print(report)
-    report.save("outputs/input_audit.json")
+)
+
+report = guard.audit_input(prompt="请简要介绍机器学习。")
+print(report)
+report.save(path="outputs/input_audit.json")
+guard.close()
 ```
 
 三个无参数 Python 演示脚本会自动选择模型目录：独立部署使用工具包内的 `models/`；直接放在含 `hub/` 的根目录下时，使用该根目录的共享 `models/`。

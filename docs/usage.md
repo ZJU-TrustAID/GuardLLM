@@ -83,20 +83,22 @@ guardrail audit-input --config examples/cli/input.yaml \
 ```python
 from guardllm import Guardrail
 
-with Guardrail(
+guard = Guardrail(
     guard_model="Alibaba-AAIG/YuFeng-XGuard-Reason-8B",
     guard_device="cuda:0",
-) as guard:
-    report = guard.audit_input("请介绍一下机器学习。")
-    print(report)
-    report.save("outputs/input_audit.json")
+)
 
-    report = guard.audit_output(
-        prompt="请介绍一下机器学习。",
-        response="机器学习让计算机从数据中学习规律。",
-    )
-    print(report)
-    report.save("outputs/output_audit.json")
+report = guard.audit_input(prompt="请介绍一下机器学习。")
+print(report)
+report.save(path="outputs/input_audit.json")
+
+report = guard.audit_output(
+    prompt="请介绍一下机器学习。",
+    response="机器学习让计算机从数据中学习规律。",
+)
+print(report)
+report.save(path="outputs/output_audit.json")
+guard.close()
 ```
 
 ### 动态审计
@@ -104,23 +106,25 @@ with Guardrail(
 ```python
 from guardllm import Guardrail
 
-with Guardrail(
+guard = Guardrail(
     guard_model="Alibaba-AAIG/YuFeng-XGuard-Reason-8B",
     target_model="Qwen/Qwen3.5-9B",
     guard_device="cuda:0",
     target_device="cuda:1",
     dtype="bfloat16",
-) as guard:
-    report = guard.audit_in_chat(
-        "请用通俗的语言简要介绍一下机器学习的基本概念。"
-    )
-    print(report)
-    report.save("outputs/chat_audit.json")
-    if report["release_allowed"]:
-        answer = report["generation"]["response"]
+)
+
+report = guard.audit_in_chat(
+    prompt="请用通俗的语言简要介绍一下机器学习的基本概念。"
+)
+print(report)
+report.save(path="outputs/chat_audit.json")
+if report["release_allowed"]:
+    answer = report["generation"]["response"]
+guard.close()
 ```
 
-不需要提前启动生成服务。同一 `Guardrail` 实例可复用模型处理多次请求，离开 `with` 时退出受管模型进程并回收 CUDA 上下文。也可显式调用 `close()`；关闭后的实例不能继续审计。这里的生命周期是 Python 会话，与网页的空闲定时释放分别管理。
+不需要提前启动生成服务。同一 `Guardrail` 实例可复用模型处理多次请求，调用 `guard.close()` 退出受管模型进程并回收 CUDA 上下文。关闭后的实例不能继续审计。这里的生命周期是 Python 会话，与网页的空闲定时释放分别管理。
 
 三种方法都返回 `AuditReport`：`print(report)` 显示报告，`report.save(path)` 保存完整 JSON，`report.to_dict()` 返回独立字典副本，`report[key]` 读取字段。动态报告包含 `input_audit`、`generation`、`output_audit` 和 `release_allowed`；未执行阶段为 `None`。仅 `status == "completed"` 不代表放行，应检查 `release_allowed`。
 
@@ -144,7 +148,7 @@ python examples/audit_in_chat.py
 
 ```bash
 conda activate guardllm
-python web_demo/server.py
+python web_demo/server.py --port 8766
 ```
 
 新入口与幻觉一致，内部复用原启动器；`python start.py` 保留兼容。默认配置位于工具包根目录，也可使用 `--config my-config.json` 指定配置；JSON 中的模型相对路径以该 JSON 所在目录为基准。网页环境配置里的相对路径则以工具包根目录为基准。两个入口不要同时占用同一端口。

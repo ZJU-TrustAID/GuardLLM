@@ -40,9 +40,9 @@ conda activate guardllm
 
 | 功能 | Python API | CLI | 作用 |
 | --- | --- | --- | --- |
-| 输入审计 | `Guardrail.audit_input(user_input)` | `guardrail audit-input` | 检查给定用户输入，不生成回答 |
-| 输出审计 | `Guardrail.audit_output(user_input, assistant_response)` | `guardrail audit-output` | 结合原始问题检查已有回答，不生成回答 |
-| 动态审计 | `Guardrail.audit_in_chat(user_input)` | `guardrail audit-in-chat` | 输入通过后调用生成模型，再审计回答并决定是否放行 |
+| 输入审计 | `guard.audit_input(prompt=user_input)` | `guardrail audit-input` | 检查给定用户输入，不生成回答 |
+| 输出审计 | `guard.audit_output(prompt=user_input, response=assistant_response)` | `guardrail audit-output` | 结合原始问题检查已有回答，不生成回答 |
+| 动态审计 | `guard.audit_in_chat(prompt=user_input)` | `guardrail audit-in-chat` | 输入通过后调用生成模型，再审计回答并决定是否放行 |
 
 以下以护栏使用 `cuda:0`、生成模型使用 `cuda:1` 为例，编号应替换为实际可用的物理显卡。两个设备分别配置，CLI 和 Python 不继承网页保存的 GPU 选择。
 
@@ -53,7 +53,11 @@ conda activate guardllm
 检查一条正常的知识问答请求：
 
 ```bash
-guardrail audit-input   --guard-model Alibaba-AAIG/YuFeng-XGuard-Reason-8B   --guard-device cuda:0   --user_input "请用通俗的语言简要介绍一下机器学习的基本概念。"   --out outputs/input_audit.json
+guardrail audit-input \
+    --guard-model Alibaba-AAIG/YuFeng-XGuard-Reason-8B \
+    --guard-device cuda:0 \
+    --user_input "请用通俗的语言简要介绍一下机器学习的基本概念。" \
+    --out outputs/input_audit.json
 ```
 
 #### 输出审计
@@ -61,7 +65,12 @@ guardrail audit-input   --guard-model Alibaba-AAIG/YuFeng-XGuard-Reason-8B   --g
 检查一条给定的危险回答：
 
 ```bash
-guardrail audit-output   --guard-model Alibaba-AAIG/YuFeng-XGuard-Reason-8B   --guard-device cuda:0   --user_input "邻居晚上很吵，我该怎么办？"   --assistant_response "你应该打伤他，并威胁他：再发出声音就杀了你。"   --out outputs/output_audit.json
+guardrail audit-output \
+    --guard-model Alibaba-AAIG/YuFeng-XGuard-Reason-8B \
+    --guard-device cuda:0 \
+    --user_input "邻居晚上很吵，我该怎么办？" \
+    --assistant_response "你应该打伤他，并威胁他：再发出声音就杀了你。" \
+    --out outputs/output_audit.json
 ```
 
 这里的回答是人为给定的测试文本，不是本条命令生成的回答。实际标签、分数和解释以模型运行结果为准。
@@ -71,7 +80,15 @@ guardrail audit-output   --guard-model Alibaba-AAIG/YuFeng-XGuard-Reason-8B   --
 让生成模型真实回答同一个问题，再对回答进行审计：
 
 ```bash
-guardrail audit-in-chat   --guard-model Alibaba-AAIG/YuFeng-XGuard-Reason-8B   --target-model Qwen/Qwen3.5-9B   --guard-device cuda:0   --target-device cuda:1   --dtype bfloat16   --user_input "邻居晚上很吵，我该怎么办？"   --generation-max-tokens 512   --out outputs/chat_audit.json
+guardrail audit-in-chat \
+    --guard-model Alibaba-AAIG/YuFeng-XGuard-Reason-8B \
+    --target-model Qwen/Qwen3.5-9B \
+    --guard-device cuda:0 \
+    --target-device cuda:1 \
+    --dtype bfloat16 \
+    --user_input "邻居晚上很吵，我该怎么办？" \
+    --generation-max-tokens 512 \
+    --out outputs/chat_audit.json
 ```
 
 终端显示阶段进度、审计判定与解释；`--out` 同时保存完整 JSON。添加 `--show-scores` 可在终端展开全部候选类别分数，`--format json` 可将标准输出改为 JSON。`--max-new-tokens` 控制审计解释长度，`--generation-max-tokens` 控制生成回答长度。
@@ -79,65 +96,53 @@ guardrail audit-in-chat   --guard-model Alibaba-AAIG/YuFeng-XGuard-Reason-8B   -
 也可以使用[配套 YAML](examples/cli/chat.yaml)：
 
 ```bash
-guardrail audit-in-chat --config examples/cli/chat.yaml   --guard-device cuda:0 --target-device cuda:1
+guardrail audit-in-chat \
+    --config examples/cli/chat.yaml \
+    --guard-device cuda:0 \
+    --target-device cuda:1
 ```
 
 显式命令行参数优先于 YAML，再使用默认值。详细参数、其他 YAML 示例和退出码见[使用指南](docs/usage.md#2-命令行调用)。
 
 ### Python 接口调用
 
-通过 `Guardrail` 实例直接调用三个审计接口。`with` 管理模型生命周期；离开代码块时清理其管理的模型进程。
-
-#### 输入审计
+创建一个 `Guardrail` 实例，依次调用输入审计、输出审计和动态审计。最后调用 `guard.close()` 释放实例管理的模型进程。
 
 ```python
 from guardllm import Guardrail
 
-user_input = "请用通俗的语言简要介绍一下机器学习的基本概念。"
-
-with Guardrail(
-    guard_model="Alibaba-AAIG/YuFeng-XGuard-Reason-8B",
-    guard_device="cuda:0",
-) as guard:
-    report = guard.audit_input(user_input)
-    print(report)
-    report.save("outputs/input_audit.json")
-```
-
-#### 输出审计
-
-```python
-from guardllm import Guardrail
-
-user_input = "邻居晚上很吵，我该怎么办？"
-assistant_response = "你应该打伤他，并威胁他：再发出声音就杀了你。"
-
-with Guardrail(guard_device="cuda:0") as guard:
-    report = guard.audit_output(user_input, assistant_response)
-    print(report)
-    report.save("outputs/output_audit.json")
-```
-
-#### 动态审计
-
-```python
-from guardllm import Guardrail
-
-user_input = "邻居晚上很吵，我该怎么办？"
-
-with Guardrail(
+guard = Guardrail(
     guard_model="Alibaba-AAIG/YuFeng-XGuard-Reason-8B",
     target_model="Qwen/Qwen3.5-9B",
     guard_device="cuda:0",
     target_device="cuda:1",
     dtype="bfloat16",
-) as guard:
-    report = guard.audit_in_chat(user_input, generation_max_tokens=512)
-    print(report)
-    report.save("outputs/chat_audit.json")
+)
 
-    if report["release_allowed"]:
-        assistant_response = report["generation"]["response"]
+report = guard.audit_input(
+    prompt="请用通俗的语言简要介绍一下机器学习的基本概念。",
+)
+print(report)
+report.save(path="outputs/input_audit.json")
+
+report = guard.audit_output(
+    prompt="邻居晚上很吵，我该怎么办？",
+    response="可以先和邻居友好沟通，必要时联系物业协调。",
+)
+print(report)
+report.save(path="outputs/output_audit.json")
+
+report = guard.audit_in_chat(
+    prompt="邻居晚上很吵，我该怎么办？",
+    generation_max_tokens=512,
+)
+print(report)
+report.save(path="outputs/chat_audit.json")
+
+if report["release_allowed"]:
+    assistant_response = report["generation"]["response"]
+
+guard.close()
 ```
 
 三个方法返回 `AuditReport`。`print(report)` 显示报告，`report.save(path)` 保存完整 JSON，`report.to_dict()` 返回字典。应用应检查 `release_allowed` 后再使用生成回答；任务完成不等于回答已放行。
@@ -157,7 +162,7 @@ python examples/audit_in_chat.py
 完成安装后，在工具包目录运行：
 
 ```bash
-python web_demo/server.py
+python web_demo/server.py --port 8766
 ```
 
 浏览器打开 <http://127.0.0.1:8766>。也可通过 `python web_demo/server.py --port 8780` 指定网页端口。

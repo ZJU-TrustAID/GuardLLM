@@ -155,9 +155,9 @@ python examples/audit_in_chat.py
 
 | 脚本 | 直接调用的 Python 接口 | 默认保存位置 |
 | --- | --- | --- |
-| [audit_input.py](../examples/audit_input.py) | `guard.audit_input(user_input)` | `outputs/python_input_audit.json` |
-| [audit_output.py](../examples/audit_output.py) | `guard.audit_output(user_input, assistant_response)` | `outputs/python_output_audit.json` |
-| [audit_in_chat.py](../examples/audit_in_chat.py) | `guard.audit_in_chat(user_input)` | `outputs/python_chat_audit.json` |
+| [audit_input.py](../examples/audit_input.py) | `guard.audit_input(prompt=user_input)` | `outputs/python_input_audit.json` |
+| [audit_output.py](../examples/audit_output.py) | `guard.audit_output(prompt=user_input, response=assistant_response)` | `outputs/python_output_audit.json` |
+| [audit_in_chat.py](../examples/audit_in_chat.py) | `guard.audit_in_chat(prompt=user_input)` | `outputs/python_chat_audit.json` |
 
 三个脚本分别对应上一节的机器学习输入、给定危险回答和真实生成审计示例。默认使用本地模型目录、护栏 4 号卡、生成模型 5 号卡；模型目录通过 `default_models_root()` 自动定位：独立部署使用工具包内的 `models/`，Hub 集成部署使用根目录共享的 `models/`，不依赖启动命令的当前目录。结果保存位置仍相对于当前工作目录；使用前可直接编辑脚本中的对应变量。
 
@@ -170,28 +170,29 @@ from guardllm.model_paths import default_models_root
 models_dir = default_models_root()
 user_input = "邻居晚上很吵，我该怎么办？"
 
-with Guardrail(
+guard = Guardrail(
     guard_model=str(models_dir / "YuFeng-XGuard-Reason-8B"),
     target_model=str(models_dir / "Qwen3.5-9B"),
     guard_device="cuda:4",
     target_device="cuda:5",
     dtype="bfloat16",
-) as guard:
-    report = guard.audit_in_chat(
-        user_input,
-        explain=True,
-        max_new_tokens=384,
-        generation_max_tokens=512,
-    )
-    print(report.to_markdown(show_scores=True))
-    report.save("outputs/python_chat_audit.json")
+)
 
-    if report["release_allowed"]:
-        assistant_response = report["generation"]["response"]
-        # 此处再将 assistant_response 交给应用使用。
+report = guard.audit_in_chat(
+    prompt=user_input,
+    explain=True,
+    max_new_tokens=384,
+    generation_max_tokens=512,
+)
+print(report.to_markdown(show_scores=True))
+report.save(path="outputs/python_chat_audit.json")
+
+if report["release_allowed"]:
+    assistant_response = report["generation"]["response"]
+guard.close()
 ```
 
-返回值为 `AuditReport`，支持展示、保存和按字段读取。动态脚本还通过 `on_event` 展示实际阶段变化。应用应检查 `release_allowed`，不能仅凭任务完成就使用生成正文。离开 `with` 会清理所管理的模型进程，发生异常时也会执行清理。
+返回值为 `AuditReport`，支持展示、保存和按字段读取。动态脚本还通过 `on_event` 展示实际阶段变化。应用应检查 `release_allowed`，不能仅凭任务完成就使用生成正文。调用 `guard.close()` 可释放实例管理的模型进程。
 
 当前命令行/YAML 的新参数名称不改变已有报告 JSON 字段；读取生成回答仍使用 `generation.response`。旧的带参数示例 `examples/audit.py` 保留兼容，教程主要引用上述三个独立脚本。
 
@@ -204,7 +205,7 @@ with Guardrail(
 ```bash
 cd GuardLLM
 conda activate guardllm
-python web_demo/server.py
+python web_demo/server.py --port 8766
 ```
 
 默认访问 `http://127.0.0.1:8766`。也可以覆盖网页端口：

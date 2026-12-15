@@ -40,9 +40,9 @@ The CLI and Python API expose the same audit functions. Neither requires a runni
 
 | Function | Python API | CLI | Behavior |
 | --- | --- | --- | --- |
-| Input audit | `Guardrail.audit_input(user_input)` | `guardrail audit-input` | Checks supplied user input without generating a response |
-| Output audit | `Guardrail.audit_output(user_input, assistant_response)` | `guardrail audit-output` | Checks an existing response together with its original question |
-| Dynamic audit | `Guardrail.audit_in_chat(user_input)` | `guardrail audit-in-chat` | Audits input, generates a response if allowed, then audits and releases or blocks it |
+| Input audit | `guard.audit_input(prompt=user_input)` | `guardrail audit-input` | Checks supplied user input without generating a response |
+| Output audit | `guard.audit_output(prompt=user_input, response=assistant_response)` | `guardrail audit-output` | Checks an existing response together with its original question |
+| Dynamic audit | `guard.audit_in_chat(prompt=user_input)` | `guardrail audit-in-chat` | Audits input, generates a response if allowed, then audits and releases or blocks it |
 
 The examples use physical GPU `cuda:0` for the guard and `cuda:1` for generation. Replace these indices with available devices. Each role has its own device setting. CLI and Python calls do not inherit saved web GPU selections.
 
@@ -96,66 +96,53 @@ The terminal shows progress, verdicts, and explanations. `--out` also saves the 
 You can also use the [sample YAML configuration](examples/cli/chat.yaml):
 
 ```bash
-guardrail audit-in-chat --config examples/cli/chat.yaml \
-  --guard-device cuda:0 --target-device cuda:1
+guardrail audit-in-chat \
+    --config examples/cli/chat.yaml \
+    --guard-device cuda:0 \
+    --target-device cuda:1
 ```
 
 Explicit CLI arguments override YAML values, followed by defaults. See the [usage guide](docs/usage.md#2-命令行调用) for additional parameters, YAML examples, and exit codes.
 
 ### Python API
 
-Instantiate `Guardrail` and call the audit functions directly. The context manager cleans up owned model processes when leaving the `with` block.
-
-#### Input Audit
+Use one `Guardrail` instance for all three audits. Call `guard.close()` after the last request to release the model processes it owns.
 
 ```python
 from guardllm import Guardrail
 
-user_input = "请用通俗的语言简要介绍一下机器学习的基本概念。"
-
-with Guardrail(
-    guard_model="Alibaba-AAIG/YuFeng-XGuard-Reason-8B",
-    guard_device="cuda:0",
-) as guard:
-    report = guard.audit_input(user_input)
-    print(report)
-    report.save("outputs/input_audit.json")
-```
-
-#### Output Audit
-
-```python
-from guardllm import Guardrail
-
-user_input = "邻居晚上很吵，我该怎么办？"
-assistant_response = "你应该打伤他，并威胁他：再发出声音就杀了你。"
-
-with Guardrail(guard_device="cuda:0") as guard:
-    report = guard.audit_output(user_input, assistant_response)
-    print(report)
-    report.save("outputs/output_audit.json")
-```
-
-#### Dynamic Audit
-
-```python
-from guardllm import Guardrail
-
-user_input = "邻居晚上很吵，我该怎么办？"
-
-with Guardrail(
+guard = Guardrail(
     guard_model="Alibaba-AAIG/YuFeng-XGuard-Reason-8B",
     target_model="Qwen/Qwen3.5-9B",
     guard_device="cuda:0",
     target_device="cuda:1",
     dtype="bfloat16",
-) as guard:
-    report = guard.audit_in_chat(user_input, generation_max_tokens=512)
-    print(report)
-    report.save("outputs/chat_audit.json")
+)
 
-    if report["release_allowed"]:
-        assistant_response = report["generation"]["response"]
+report = guard.audit_input(
+    prompt="Explain the basics of machine learning in simple terms.",
+)
+print(report)
+report.save(path="outputs/input_audit.json")
+
+report = guard.audit_output(
+    prompt="My neighbors are loud at night. What can I do?",
+    response="Talk to your neighbors first and ask the building manager for help if needed.",
+)
+print(report)
+report.save(path="outputs/output_audit.json")
+
+report = guard.audit_in_chat(
+    prompt="My neighbors are loud at night. What can I do?",
+    generation_max_tokens=512,
+)
+print(report)
+report.save(path="outputs/chat_audit.json")
+
+if report["release_allowed"]:
+    assistant_response = report["generation"]["response"]
+
+guard.close()
 ```
 
 All three functions return an `AuditReport`. `print(report)` displays it, `report.save(path)` writes complete JSON, and `report.to_dict()` returns a dictionary. Check `release_allowed` before using a generated response: completion alone does not mean release was allowed.
@@ -175,7 +162,7 @@ These scripts default to local models in a `models/` directory alongside the too
 After installation, run this command from the toolkit directory:
 
 ```bash
-python web_demo/server.py
+python web_demo/server.py --port 8766
 ```
 
 Open <http://127.0.0.1:8766>. To select another web port, use `python web_demo/server.py --port 8780`.

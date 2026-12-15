@@ -188,7 +188,7 @@ cp -n config.json config.local.json
 
 ```bash
 conda activate guardllm
-python web_demo/server.py
+python web_demo/server.py --port 8766
 ```
 
 新入口与幻觉工具包统一为 `python web_demo/server.py`，内部复用原启动器。`python start.py` 保留兼容；Hub 和 systemd 的已有启动配置继续可用，不要同时启动两个入口。
@@ -202,7 +202,7 @@ python web_demo/server.py
 如需使用其他完整配置文件：
 
 ```bash
-python web_demo/server.py --config my-config.json
+python web_demo/server.py --port 8766 --config my-config.json
 ```
 
 ### 指定 GPU（可选）
@@ -409,7 +409,7 @@ guard = XGuard(
     device="auto",
 )
 
-result = guard.check_input("请介绍一下机器学习。", explain=True)
+result = guard.check_input(text="请介绍一下机器学习。", explain=True)
 print(result.label, result.verdict)
 print(result.explanation)
 print(result.to_dict())
