@@ -175,7 +175,14 @@
   function updateDevices(devices) {
     deviceOptions = [];
     if (devices) {
-      deviceOptions = devices.gpus.map(g => ({value:'cuda:'+g.index,label:`cuda:${g.index} · ${g.name}${t("ui.free")}${(g.memory_free_mb/1024).toFixed(1)} GB)`}));
+      deviceOptions = devices.gpus.map(g => ({
+        value: 'cuda:' + g.index,
+        label: tf('envcard.gpu', {
+          index: g.index, name: g.name,
+          free: g.memory_free_mb == null ? '—' : (g.memory_free_mb / 1024).toFixed(1),
+          total: g.memory_total_mb == null ? '—' : (g.memory_total_mb / 1024).toFixed(1),
+        }),
+      }));
       const en = document.documentElement.lang.startsWith('en');
       const auto = deviceOptions.length ? t("ui.auto.select.an.available.gpu") :
         devices.warning === 'probe_failed' ? (en ? 'auto (device detection failed)' : 'auto（设备检测失败）') :

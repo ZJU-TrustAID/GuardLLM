@@ -41,7 +41,7 @@ def resolve_devices(config):
         requested = device_value(config[section].get('device', 'auto'), role)
         if requested == 'auto':
             if available is None:
-                available = sorted(gpu_devices(), key=lambda g: g['memory_free_mb'], reverse=True)
+                available = sorted(gpu_devices(), key=lambda g: g['memory_free_mb'] or 0, reverse=True)
             candidates = [g for g in available if 'cuda:' + str(g['index']) not in used] or available
             requested = 'cuda:' + str(candidates[0]['index']) if candidates else 'cpu' if role == 'guard' else 'auto'
         config[section]['device'] = requested

@@ -77,7 +77,7 @@ class ManagedXGuard(XGuard):
         if self.device == "auto":
             from .settings import gpu_devices
             devices = gpu_devices()
-            self.device = "cuda:" + str(max(devices, key=lambda d: d["memory_free_mb"])["index"]) if devices else "cpu"
+            self.device = "cuda:" + str(max(devices, key=lambda d: d["memory_free_mb"] or 0)["index"]) if devices else "cpu"
         env = dict(os.environ)
         env.update(self.worker_env)
         # The UI uses physical GPU indices. Restrict visibility before importing
