@@ -37,13 +37,6 @@ REPO_ROOT = next((parent for parent in Path(__file__).resolve().parents if (pare
 UPDATE_SCRIPT = REPO_ROOT / "scripts" / "one_click_update.py"
 
 
-def _loopback_origin_ok(origin: str) -> bool:
-    if not origin or release_metadata.trusted_origin(origin):
-        return True
-    parsed = urlsplit(origin)
-    return parsed.scheme in ("http", "https") and parsed.hostname in ("127.0.0.1", "localhost")
-
-
 def _run_one_click_update(component: str, install_id: str) -> dict:
     if not UPDATE_SCRIPT.is_file():
         return {"ok": False, "error": "UPDATER_MISSING", "message": tr("msg.missing.scripts.one.click.update.py")}
@@ -285,6 +278,13 @@ def make_server(guard: XGuard, host="127.0.0.1", port=8766, *, generator=None, t
                 return
             self.send_bytes(200, file_path.read_bytes(), content_type)
 
+        def _origin_allowed(self, path):
+            origin = self.headers.get("Origin")
+            host = self.headers.get("Host")
+            if path == "/api/update":
+                return release_metadata.update_origin_ok(origin, host)
+            return not origin or self.server.trust_proxy or urlsplit(origin).netloc == host
+
         def do_POST(self):
             parsed = urlsplit(self.path)
             data = None
@@ -292,8 +292,7 @@ def make_server(guard: XGuard, host="127.0.0.1", port=8766, *, generator=None, t
             raw = b""
             try:
                 size = int(self.headers.get("Content-Length", "0"))
-                origin = self.headers.get("Origin")
-                allowed_origin = not origin or self.server.trust_proxy or urlsplit(origin).netloc == self.headers.get("Host")
+                allowed_origin = self._origin_allowed(parsed.path)
                 limit = 4096 if parsed.path == "/api/update" else MAX_BODY_BYTES
                 if allowed_origin and self.headers.get_content_type() == "application/json" and 0 < size <= limit:
                     raw = self.rfile.read(size)
@@ -312,11 +311,7 @@ def make_server(guard: XGuard, host="127.0.0.1", port=8766, *, generator=None, t
             if not cancel_job and path not in ("/api/check", "/api/chat", "/api/model/unload", "/api/config", "/api/models/validate", "/api/update"):
                 self.send_json(404, {"detail": tr("msg.endpoint.not.found")})
                 return
-            # Reject cross-site requests to this local model service. 经 hub 同源
-            # 反代访问时 Origin 属于 hub 端口而 Host 是回环端口，无法直接比对，
-            # trust_proxy 放宽该校验（服务只监听回环地址，风险可控）。
-            origin = self.headers.get("Origin")
-            if origin and not self.server.trust_proxy and urlsplit(origin).netloc != self.headers.get("Host") and not (path == "/api/update" and release_metadata.trusted_origin(origin)):
+            if not self._origin_allowed(path):
                 self.send_json(403, {"detail": tr("msg.cross.site.requests.are.not.accepted")})
                 return
             if self.headers.get_content_type() != "application/json":
@@ -337,9 +332,6 @@ def make_server(guard: XGuard, host="127.0.0.1", port=8766, *, generator=None, t
                 if path == "/api/update":
                     if self.headers.get("X-TrustLLM-Update", "") != "1":
                         self.send_json(403, {"detail": tr("msg.start.updates.from.the.toolkit.page")})
-                        return
-                    if not _loopback_origin_ok(origin or ""):
-                        self.send_json(403, {"detail": tr("msg.cross.site.update.requests.are.not.accepted")})
                         return
                     install_id = str(data.get("install_id") if isinstance(data, dict) else "")
                     result = _run_one_click_update("guardrail", install_id)
