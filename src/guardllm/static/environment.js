@@ -155,13 +155,51 @@
     if(!ready||!block||(!event.target.closest('.ec-role-fields')&&!event.target.closest('.ec-radio')))return;
     const role=roles[[...mount.querySelectorAll('.ec-role')].indexOf(block)];queueSnapshotHint(role,block);
   },true);
+  function fillBinding(device, role) {
+    device.replaceChildren();
+    device.disabled = !deviceOptions.length || (role === 'target' && !needed);
+    if (!deviceOptions.length) {
+      device.add(new Option(document.documentElement.lang.startsWith('en') ? 'Detecting devices…' : '正在检测设备…', bindings[role].device));
+      return;
+    }
+    for (const option of deviceOptions) {
+      if (role === 'target' && option.value === 'cpu') continue;
+      const requiresCuda = role === 'target' && option.value === 'auto' && !deviceOptions.some(o => o.value.startsWith('cuda:'));
+      const label = requiresCuda ? (document.documentElement.lang.startsWith('en') ? 'auto (CUDA required)' : 'auto（需要 CUDA）') : option.label;
+      device.add(new Option(label, option.value));
+    }
+    device.value = bindings[role].device;
+    if (device.selectedIndex < 0) device.add(new Option(bindings[role].device, bindings[role].device, false, true));
+  }
+
+  function updateDevices(devices) {
+    deviceOptions = [];
+    if (devices) {
+      deviceOptions = devices.gpus.map(g => ({value:'cuda:'+g.index,label:`cuda:${g.index} · ${g.name}${t("ui.free")}${(g.memory_free_mb/1024).toFixed(1)} GB)`}));
+      const en = document.documentElement.lang.startsWith('en');
+      const auto = deviceOptions.length ? t("ui.auto.select.an.available.gpu") :
+        devices.warning === 'probe_failed' ? (en ? 'auto (device detection failed)' : 'auto（设备检测失败）') :
+        devices.warning ? (en ? 'auto (CPU · CUDA unavailable)' : 'auto（CPU · CUDA 不可用）') : 'auto (CPU)';
+      deviceOptions.unshift({value:'auto',label:auto},{value:'cpu',label:'cpu'});
+      for (const role of roles) {
+        if ((devices.warning !== 'probe_failed' && !deviceOptions.some(o => o.value === bindings[role].device)) ||
+            (role === 'target' && bindings[role].device === 'cpu')) bindings[role].device = 'auto';
+      }
+    }
+    for (const role of roles) {
+      const select = mount.querySelector('#' + role + '-device');
+      if (select) fillBinding(select, role);
+    }
+    if (ready && devices) sync().catch(()=>{});
+  }
+
   function attachBindings() {
     // Keep every ec-* style unchanged; add role-specific fields with the same components.
     const sharedDevice = mount.querySelector('.ec-row .ec-field');
     if (sharedDevice) {
       sharedDevice.hidden = true;
       const select = sharedDevice.querySelector('select');
-      if (select.value !== bindings.guard.device) {
+      if (!select.disabled && select.value !== bindings.guard.device) {
         select.value = bindings.guard.device;
         select.dispatchEvent(new Event('change'));
       }
@@ -178,19 +216,13 @@
       block.querySelector('.guard-binding')?.remove();
       const row = document.createElement('div'); row.className = 'ec-row guard-binding';
       const device = document.createElement('select'); device.id = role + '-device';
-      for (const option of deviceOptions) {
-        if (role === 'target' && option.value === 'cpu') continue;
-        const requiresCuda = role === 'target' && option.value === 'auto' && !deviceOptions.some(o => o.value.startsWith('cuda:'));
-        const label = requiresCuda ? (document.documentElement.lang.startsWith('en') ? 'auto (CUDA required)' : 'auto（需要 CUDA）') : option.label;
-        device.add(new Option(label, option.value));
-      }
-      device.value = bindings[role].device;
+      fillBinding(device, role);
       const idle = document.createElement('input'); idle.type='number'; idle.min='0'; idle.max='525600'; idle.step='any'; idle.id=role+'-idle-minutes'; idle.value=bindings[role].idle_unload_minutes;
       for (const [label, field] of [[t("ui.device.binding"),device], [t("ui.idle.timeout.minutes.0.disables"),idle]]) {
         const wrap=document.createElement('label'); wrap.className='ec-field';
         const title=document.createElement('span');title.textContent=label;wrap.append(title,field);row.append(wrap);
       }
-      device.disabled=idle.disabled=role==='target' && !needed;
+      idle.disabled=role==='target' && !needed;
       device.addEventListener('change',()=>{bindings[role].device=device.value;attachBindings();sync().catch(()=>{});});
       idle.addEventListener('change',()=>{bindings[role].idle_unload_minutes=idle.value === '' ? null : Number(idle.value);sync().catch(()=>{});});
       block.append(row);
@@ -239,23 +271,7 @@
     // Preserve the shared environment card's source selection and saved drafts.
     write(storeKey, {collapsed:true, ...saved, env:{...data.config.env,...saved.env}});
     for (const role of roles) bindings[role] = {...data.config.models[role].extra, ...previous[role]};
-    let devices = {gpus: [], warning: 'probe_failed'};
-    try {
-      const response = await apiFetch('api/devices');
-      const info = await response.json();
-      if (response.ok && Array.isArray(info.gpus)) devices = info;
-      deviceOptions = (devices.gpus || []).map(g=>({value:'cuda:'+g.index,label:`cuda:${g.index} · ${g.name}${t("ui.free")}${(g.memory_free_mb/1024).toFixed(1)} GB)`}));
-    } catch {}
-    const en = document.documentElement.lang.startsWith('en');
-    const auto = deviceOptions.length ? t("ui.auto.select.an.available.gpu") :
-      devices.warning === 'probe_failed' ? (en ? 'auto (device detection failed)' : 'auto（设备检测失败）') :
-      devices.warning ? (en ? 'auto (CPU · CUDA unavailable)' : 'auto（CPU · CUDA 不可用）') : 'auto (CPU)';
-    deviceOptions.unshift({value:'auto',label:auto},{value:'cpu',label:'cpu'});
-    for (const role of roles) {
-      if (!deviceOptions.some(o => o.value === bindings[role].device) ||
-          (role === 'target' && bindings[role].device === 'cpu')) bindings[role].device = 'auto';
-    }
-    await EnvCard.init({devices,toolkit:'guardrail',mount,step:'02',syncHub:false,cardTitle:t("ui.environment.configuration"),rolesUrl:'api/env-card',roles:data.roles,
+    await EnvCard.init({onDevices: updateDevices,toolkit:'guardrail',mount,step:'02',syncHub:false,cardTitle:t("ui.environment.configuration"),rolesUrl:'api/env-card',roles:data.roles,
       sources:['local_path','hf'],validateUrl:'api/models/validate',onChange:async()=>{await initialized;return sync();}});
     ready=true; setNeeds(needed);
     mount.querySelectorAll('.ec-role').forEach((block,i)=>{
