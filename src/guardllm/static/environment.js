@@ -2,6 +2,24 @@
 'use strict';
 (() => {
   const mount = document.getElementById('env-card');
+  const refresh = document.createElement('button');
+  refresh.type = 'button';
+  refresh.id = 'refresh-gpus';
+  refresh.textContent = t("ui.refresh");
+  refresh.addEventListener('click', async () => {
+    refresh.disabled = true;
+    try {
+      const response = await apiFetch('api/devices', {cache:'no-store', signal:AbortSignal.timeout(35000)});
+      const devices = response.ok && await response.json();
+      if (!Array.isArray(devices.gpus) || devices.warning === 'probe_failed') throw new Error();
+      updateDevices(devices, true);
+      refresh.textContent = t("ui.refresh");
+    } catch {
+      refresh.textContent = t("ui.failed.retry.available");
+    } finally {
+      refresh.disabled = false;
+    }
+  });
   const feedback = document.getElementById('env-feedback');
   function showFeedback(message, isIssue = false) {
     feedback.textContent = message;
@@ -172,7 +190,8 @@
     if (device.selectedIndex < 0) device.add(new Option(bindings[role].device, bindings[role].device, false, true));
   }
 
-  function updateDevices(devices) {
+  function updateDevices(devices, refreshOnly = false) {
+    refresh.disabled = !devices;
     deviceOptions = [];
     if (devices) {
       deviceOptions = devices.gpus.map(g => ({
@@ -188,7 +207,7 @@
         devices.warning === 'probe_failed' ? (en ? 'auto (device detection failed)' : 'auto（设备检测失败）') :
         devices.warning ? (en ? 'auto (CPU · CUDA unavailable)' : 'auto（CPU · CUDA 不可用）') : 'auto (CPU)';
       deviceOptions.unshift({value:'auto',label:auto},{value:'cpu',label:'cpu'});
-      for (const role of roles) {
+      if (!refreshOnly) for (const role of roles) {
         if ((devices.warning !== 'probe_failed' && !deviceOptions.some(o => o.value === bindings[role].device)) ||
             (role === 'target' && bindings[role].device === 'cpu')) bindings[role].device = 'auto';
       }
@@ -197,7 +216,7 @@
       const select = mount.querySelector('#' + role + '-device');
       if (select) fillBinding(select, role);
     }
-    if (ready && devices) sync().catch(()=>{});
+    if (ready && devices && !refreshOnly) sync().catch(()=>{});
   }
 
   function attachBindings() {
@@ -280,6 +299,7 @@
     for (const role of roles) bindings[role] = {...data.config.models[role].extra, ...previous[role]};
     await EnvCard.init({onDevices: updateDevices,toolkit:'guardrail',mount,step:'02',syncHub:false,cardTitle:t("ui.environment.configuration"),rolesUrl:'api/env-card',roles:data.roles,
       sources:['local_path','hf'],validateUrl:'api/models/validate',onChange:async()=>{await initialized;return sync();}});
+    mount.querySelector('.ec-head').after(refresh);
     ready=true; setNeeds(needed);
     mount.querySelectorAll('.ec-role').forEach((block,i)=>{
       const entry=EnvCard.state().models[roles[i]];

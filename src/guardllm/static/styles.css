@@ -74,6 +74,7 @@
 .guard-side-note > span { color:var(--green); font:700 20px Consolas,monospace; }
 .guard-side-note a { color:var(--green); text-decoration:none; }
 .guard-side-panel .advanced { margin-top:12px; margin-bottom:0; }
+.guard-side-panel .advanced input { width:100%; padding:6px 9px; font-size:13px; color:var(--ink); background:#fff; border:1px solid var(--line); border-radius:8px; }
 .guard-result-panel .guard-panel-title { margin-bottom:14px; }
 .guard-result-panel .empty-state { min-height:290px; padding:45px 0; }
 .guard-result-panel #result { padding-bottom:3px; }
@@ -278,7 +279,10 @@
 body { font-family:"Segoe UI","Microsoft YaHei",sans-serif; font-size:16px; line-height:1.5; }
 button,input,textarea,select { font-family:inherit; }
 .guard-run-modes { margin-top:0; padding:10px 14px 10px 16px; }
-#env-card .ec-card { padding:14px 16px; }
+#env-card .ec-card { padding:14px 16px; position:relative; }
+#refresh-gpus { position:absolute; top:14px; right:16px; padding:3px 0; background:transparent; border:0; color:var(--green); font-size:12px; }
+#refresh-gpus:hover:not(:disabled) { text-decoration:underline; }
+#env-card .ec-card:not(.open) #refresh-gpus { display:none; }
 .guard-shell .guard-tabs-label,
 .guard-panel-title > div { display:block; min-height:21px; color:var(--deep-2); font-size:14px; font-weight:650; line-height:21px; }
 #env-card .ec-head { gap:0; min-height:21px; }

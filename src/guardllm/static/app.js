@@ -55,6 +55,7 @@ function setStage(mode=auditMode) {
   $('response-field').hidden=!supplied;
   $('response').required=supplied;
   $('generation-budget').hidden=stage!=='chat';
+  $('generation-tokens').disabled=stage!=='chat';
   $('mode-description').textContent=t('flow.mode.'+stage);
   $('submit-text').textContent=t(stage==='output'?'flow.output.submit':stage==='chat'?'ui.send.and.audit':'ui.run.safety.check');
   autosizePrompt();
@@ -109,7 +110,7 @@ window.addEventListener('resize', autosizePrompt);
 function saveDraft(){
   window.GuardrailHistory?.write('draft',{prompt:$('prompt').value,response:$('response').value,
     auditMode,staticTarget:$('static-target').value,maxTokens:$('max-tokens').value,
-    generationTokens:$('generation-tokens').value,policy:$('policy').value});
+    generationTokens:$('generation-tokens').value});
 }
 $('check-form').addEventListener('input', () => { count();saveDraft(); });
 $('check-form').addEventListener('change',saveDraft);
@@ -181,6 +182,7 @@ function setBusy(value) {
   window.GuardrailMode?.setBusy(value);
   $('unload-models').disabled = value || unloading;
   document.querySelectorAll('#check-form button, #check-form input, #check-form textarea, #check-form select, [data-stage]').forEach((node) => { if (!node.classList.contains('guard-stage-pick') && !node.hasAttribute('data-audit')) node.disabled = value; });
+  $('generation-tokens').disabled = value || stage !== 'chat';
   const button=$('submit');
   button.type=value?'button':'submit';
   button.dataset.action=value?'cancel':'send';
@@ -299,7 +301,6 @@ $('check-form').addEventListener('submit', async (event) => {
     response: stage==='output' ? $('response').value.trim() : null,
     explain: true,
     max_new_tokens: Number($('max-tokens').value),
-    policy: $('policy').value.trim() || null,
   };
   if (stage === 'chat') {
     delete payload.stage;
@@ -444,7 +445,7 @@ $('unload-models').addEventListener('click', async () => {
 window.addEventListener('guardrail:mode', event => { if (event.detail.mode === 'live') { refreshStatus(); autosizePrompt(); } });
 const draft=window.GuardrailHistory?.read('draft');
 if(draft&&typeof draft==='object'){
-  for(const [id,key] of [['prompt','prompt'],['response','response'],['policy','policy'],['max-tokens','maxTokens'],['generation-tokens','generationTokens']]){
+  for(const [id,key] of [['prompt','prompt'],['response','response'],['max-tokens','maxTokens'],['generation-tokens','generationTokens']]){
     if(typeof draft[key]==='string')$(id).value=draft[key];
   }
   if(['input','output'].includes(draft.staticTarget))$('static-target').value=draft.staticTarget;

@@ -104,18 +104,12 @@
 </summary>
 <label for="max-tokens"><span data-text="ui.explanation.length.limit"></span><span class="muted">tokens</span>
 </label>
-<select id="max-tokens"><option value="192" data-text="ui.192.short"></option><option value="384" selected data-text="ui.384.default"></option><option value="768" data-text="ui.768.long"></option><option value="1024" data-text="ui.1024.maximum"></option>
-</select>
+<input id="max-tokens" type="number" min="32" max="1024" step="1" value="384" required>
 <div id="generation-budget">
 <label for="generation-tokens"><span data-text="ui.qwen.answer.length.limit"></span><span class="muted">tokens</span>
 </label>
-<select id="generation-tokens"><option value="256" data-text="ui.256.short"></option><option value="512" selected data-text="ui.512.default"></option><option value="1024" data-text="ui.1024.long"></option><option value="2048" data-text="ui.2048.maximum"></option>
-</select>
+<input id="generation-tokens" type="number" min="32" max="2048" step="1" value="512" required>
 </div>
-<label for="policy"><span data-text="ui.custom.safety.policy"></span><span class="muted" data-text="ui.optional"></span>
-</label>
-<textarea id="policy" rows="3" maxlength="4000" data-text-placeholder="ui.leave.empty.to.use.the.model.s.default.policy.preserve.the.native">
-</textarea>
 </details>
 <section class="guard-side-note guard-resources" aria-labelledby="resources-title">
 <h3 id="resources-title" data-text="ui.resources"></h3>
