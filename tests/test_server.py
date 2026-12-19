@@ -81,6 +81,7 @@ def test_invalid_payload(body):
 def test_http_routes_static_assets_and_stage_dispatch():
     with running_server() as (guard, base):
         for path, content_type in [("/", "text/html"), ("/static/app.js", "text/javascript"),
+                                   ("/static/history.js", "text/javascript"),
                                    ("/static/styles.css", "text/css"), ("/docs", "text/html")]:
             with urlopen(base + path) as response:
                 assert content_type in response.headers["Content-Type"]

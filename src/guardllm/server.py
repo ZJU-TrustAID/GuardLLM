@@ -254,6 +254,7 @@ def make_server(guard: XGuard, host="127.0.0.1", port=8766, *, generator=None, t
                 "/": ("index.html", "text/html; charset=utf-8"),
                 "/static/styles.css": ("styles.css", "text/css; charset=utf-8"),
                 "/static/mode.js": ("mode.js", "text/javascript; charset=utf-8"),
+                "/static/history.js": ("history.js", "text/javascript; charset=utf-8"),
                 "/static/presets.js": ("presets.js", "text/javascript; charset=utf-8"),
                 "/static/replay.js": ("replay.js", "text/javascript; charset=utf-8"),
                 "/static/stages.js": ("stages.js", "text/javascript; charset=utf-8"),
