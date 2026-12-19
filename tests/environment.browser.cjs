@@ -9,7 +9,7 @@ const staticRecord=stage=>recordings.cases.find(r=>r.id===(stage==='input'?'stat
 for(const embedded of [false,true]){
  const page=await browser.newPage();const errors=[];page.on('pageerror',e=>errors.push(e.message));await page.setViewport({width:1280,height:900});
  let active={env:{device:'cuda:4',dtype:'bfloat16',seed:9},models:{guard:{source:'local_path',path:'/models/xguard',extra:{device:'cuda:4',idle_unload_minutes:30}},target:{source:'local_path',path:'/models/qwen',extra:{device:'cuda:5',idle_unload_minutes:15}}}};
- let config=structuredClone(active), saves=0,audits=0;const checks=[];
+ let config=structuredClone(active), saves=0,audits=0;const checks=[],validatedRoles=[];
  const prefix=embedded?'/proxy/guardrail/':'/';
  await page.setRequestInterception(true);page.on('request',async req=>{
  const url=new URL(req.url());const endpoint=url.pathname.startsWith(prefix)?url.pathname.slice(prefix.length):url.pathname;
@@ -20,7 +20,10 @@ for(const embedded of [false,true]){
  if(endpoint==='api/models/resolve')return reply({repo:url.searchParams.get('repo'),local:false,target:'/models/'+url.searchParams.get('repo')});
  if(endpoint==='api/models/local')return reply([{name:'xguard',path:'/models/xguard'},{name:'qwen',path:'/models/qwen'}]);
  if(url.pathname.endsWith('/api/devices'))return reply({gpus:[4,5].map(index=>({index,name:'L40',memory_free_mb:40000,memory_total_mb:46000}))});
- if(endpoint==='api/models/validate')return reply({ok:true,checks:[{name:'模型格式',ok:true}]});
+ if(endpoint==='api/models/validate'){
+   validatedRoles.push(JSON.parse(req.postData()).role);
+   return reply({ok:true,checks:[{name:'模型格式',ok:true}]});
+ }
  if(endpoint==='api/info')return reply({state:'unloaded',model:'xguard',labels:[],generator:{state:'unloaded'}});
  if(endpoint==='api/model/status')return reply({models:{guard:{state:'unloaded',managed:true,device:'cuda:4'},qwen:{state:'unloaded',managed:true,device:'cuda:5'}}});
  if(endpoint==='api/model/unload')return reply({models:{guard:{managed:true},qwen:{managed:true}}});
@@ -127,6 +130,8 @@ for(const embedded of [false,true]){
  await frame.click('[data-audit-mode="static"]');assert(await frame.$eval('#target-device',e=>e.disabled));
  assert.equal(await frame.$eval('#target-device',e=>e.value),'cuda:4');
  assert(await frame.$eval('#generation-budget',e=>e.hidden));
+ await frame.click('.ec-btn.ec-primary');await frame.waitForSelector('.ec-validate-result li');
+ assert.deepEqual(validatedRoles.splice(0),['guard']);
  for(const [example,scope] of [['safe','input'],['refusal','output']]){
   await frame.click('#examples-toggle');await frame.click('[data-example="'+example+'"]');
   assert.equal(await frame.$eval('#static-target',e=>e.value),scope);
@@ -151,6 +156,7 @@ for(const embedded of [false,true]){
  assert(await frame.$eval('#static-target-field',e=>e.hidden));assert(await frame.$eval('#response-field',e=>e.hidden));
  assert.equal(await frame.$eval('#submit',e=>e.parentElement.id),'prompt-inputbar');assert(await frame.$eval('#output-audit-actions',e=>e.hidden));
  await frame.click('.ec-btn.ec-primary');await frame.waitForFunction(()=>document.querySelector('.ec-validate-result').textContent.includes('通过'));
+ assert.deepEqual(validatedRoles.sort(),['guard','target']);
  assert.equal(config.models.guard.extra.device,'cuda:5');assert.equal(config.models.target.extra.device,'cuda:4');assert.equal(config.models.target.extra.idle_unload_minutes,7);
  if(embedded){const stored=await frame.evaluate(()=>JSON.parse(localStorage.getItem('hub.env.guardrail.v1')));assert.equal(stored.roles.target.entry.extra.device,'cuda:4');assert.equal(stored.env.device,'cuda:5');assert((await page.evaluate(()=>messages)).some(m=>m.type==='trustllm-hub-env'&&m.models.target.extra?.device==='cuda:4'));}
  await frame.$eval('#target-idle-minutes',e=>{e.value='-1';e.dispatchEvent(new Event('change'));});

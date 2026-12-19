@@ -78,6 +78,16 @@ def test_invalid_target_settings_leave_existing_file_intact(tmp_path,config,fiel
     assert (tmp_path/'config.local.json').read_bytes()==original
 
 
+def test_validation_reports_only_relevant_missing_paths(tmp_path):
+    entry = {'source': 'local_path', 'path': './missing'}
+    report = validate_entry(entry, 'guard', tmp_path)
+    assert not report['ok'] and len(report['checks']) == 1
+    assert report['checks'][0]['detail'] == str(tmp_path / 'missing')
+    (tmp_path / 'missing').mkdir()
+    report = validate_entry(entry, 'guard', tmp_path)
+    assert [check['id'] for check in report['checks'] if not check['ok']] == ['config.json', 'tokenizer_config.json']
+
+
 def test_guard_validation_requires_native_labels_and_rejects_api(tmp_path,config):
     entry=snapshot(config)['models']['guard']
     (Path(entry['path'])/'tokenizer_config.json').write_text('{}')

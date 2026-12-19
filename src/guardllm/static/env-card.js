@@ -500,6 +500,7 @@
   /* R9：工作台方法联动——不需要的角色锁定输入（值保留）。同页直接调用。 */
   function setModelNeeds(next) {
     needs = next && typeof next === "object" ? next : {};
+    clearValidation();
     els.rolesWrap.innerHTML = "";
     cfg.roles.forEach(function (spec) {
       var block = renderRoleBlock(spec);
@@ -525,9 +526,16 @@
     return { ok: checks.every(function (c) { return c.ok; }), checks: checks };
   }
 
-  function validate() {
+  var validationVersion = 0;
+  function clearValidation() {
+    validationVersion++;
     els.validateResult.textContent = "";
-    var pending = cfg.roles.map(function (spec) {
+  }
+
+  function validate() {
+    clearValidation();
+    var version = validationVersion;
+    var pending = cfg.roles.filter(function (spec) { return !isLocked(spec.role); }).map(function (spec) {
       var entry = state.roles[spec.role].entry;
       if (!cfg.validateUrl) return Promise.resolve({ spec: spec, report: clientValidate(entry) });
       return request(cfg.validateUrl, {
@@ -542,6 +550,7 @@
       }).catch(function (err) { return { spec: spec, error: err }; });
     });
     return Promise.all(pending).then(function (results) {
+      if (version !== validationVersion) return false;
       var list = h("ul", { class: "ec-checks" });
       var allOk = true;
       results.forEach(function (result) {
@@ -558,6 +567,7 @@
       });
       els.validateResult.appendChild(h("p", { class: allOk ? "ec-ok" : "ec-bad", text: allOk ? tr("envcard.validate.ok") : tr("envcard.validate.bad") }));
       els.validateResult.appendChild(list);
+      els.body.scrollTo({ top: els.body.scrollHeight, behavior: "smooth" });
       return allOk;
     });
   }
@@ -628,6 +638,8 @@
     var modelSection = h("div", { class: "ec-section" });
     modelSection.appendChild(h("p", { class: "ec-heading", text: tr("envcard.models.heading") }));
     els.rolesWrap = h("div", { class: "ec-roles" });
+    els.rolesWrap.addEventListener("input", clearValidation);
+    els.rolesWrap.addEventListener("change", clearValidation);
     cfg.roles.forEach(function (spec) {
       var block = renderRoleBlock(spec);
       els.roleBlocks[spec.role] = block;

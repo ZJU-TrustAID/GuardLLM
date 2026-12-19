@@ -1,5 +1,9 @@
 {
   "check.local_snapshot": "Local snapshot",
+  "validation.path_required": "Enter a local model directory",
+  "validation.directory_missing": "Local model path does not exist or is not a directory",
+  "validation.file_missing": "Missing file",
+  "validation.invalid_repo": "Invalid repository ID. Use the org/model format",
   "msg.snapshot.local": "Complete snapshot available locally: {path}. It will be reused.",
   "msg.snapshot.pending": "No complete local snapshot. The first run will download to: {path}",
   "msg.missing.scripts.one.click.update.py": "Missing scripts/one_click_update.py",

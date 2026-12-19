@@ -71,7 +71,7 @@ def validate_entry(entry, role, root=None):
     elif entry.get('source') == 'hf':
         repo = entry.get('repo', '')
         valid = isinstance(repo, str) and model_paths.repo_parts(repo) is not None
-        check('check.repo_format', valid)
+        check('check.repo_format', valid, repo if valid else tr('validation.invalid_repo'))
         if valid:
             status = model_paths.snapshot_status(repo)
             check('check.local_snapshot', True, tr('msg.snapshot.local' if status['local'] else 'msg.snapshot.pending',
@@ -79,17 +79,22 @@ def validate_entry(entry, role, root=None):
     elif entry.get('source') == 'local_path':
         raw = entry.get('path', '')
         path = resolve_local_model(raw.strip(), root) if isinstance(raw, str) and raw.strip() else None
-        check('check.path_not_empty', path is not None)
-        check('check.dir_exists', path is not None and path.is_dir())
-        for filename in ['config.json', 'tokenizer_config.json']:
-            check(filename, path is not None and (path / filename).is_file())
-        if role == 'guard':
-            try:
-                labels = json.loads((path / 'tokenizer_config.json').read_text())['id2risk']
-                valid = isinstance(labels, dict) and 'sec' in labels
-            except (OSError, ValueError, KeyError, TypeError):
-                valid = False
-            check('check.id2risk', valid)
+        if path is None:
+            check('validation.path_required', False)
+        elif not path.is_dir():
+            check('validation.directory_missing', False, str(path))
+        else:
+            check('check.dir_exists', True, str(path))
+            for filename in ('config.json', 'tokenizer_config.json'):
+                present = (path / filename).is_file()
+                check(filename, present, '' if present else tr('validation.file_missing'))
+            if role == 'guard' and (path / 'tokenizer_config.json').is_file():
+                try:
+                    labels = json.loads((path / 'tokenizer_config.json').read_text())['id2risk']
+                    valid = isinstance(labels, dict) and 'sec' in labels
+                except (OSError, ValueError, KeyError, TypeError):
+                    valid = False
+                check('check.id2risk', valid)
     else:
         check('check.model_source', False, tr("msg.only.local.paths.and.hugging.face.repositories.are.supported"))
     return {'ok': all(c['ok'] for c in checks), 'checks': checks}

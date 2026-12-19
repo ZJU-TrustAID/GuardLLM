@@ -1,5 +1,9 @@
 {
   "check.local_snapshot": "本地副本",
+  "validation.path_required": "请填写本地模型目录",
+  "validation.directory_missing": "本地模型路径不存在或不是目录",
+  "validation.file_missing": "缺少文件",
+  "validation.invalid_repo": "仓库 ID 格式错误，请使用 org/model 格式",
   "msg.snapshot.local": "本地已有完整副本：{path}，运行时直接使用。",
   "msg.snapshot.pending": "本地尚无完整副本，首次运行时下载到：{path}",
   "msg.missing.scripts.one.click.update.py": "缺少 scripts/one_click_update.py",
