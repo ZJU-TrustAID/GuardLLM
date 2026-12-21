@@ -2,7 +2,7 @@
 'use strict';
 (async () => {
   const root = document.getElementById('replay-workbench');
-  const data = (await window.GuardrailContent).presets;
+  const {index, presets:data} = await window.GuardrailContent;
   if (!data || data.source !== 'recorded_model_outputs') {
     root.textContent = t("ui.real.audit.recordings.are.being.prepared.refresh.later");
     return;
@@ -77,7 +77,7 @@
     return window.GuardrailStages.create($('replay-conversation'),selection=>{
       $('replay-results').hidden=!selection;$('replay-explanations').hidden=!selection;
       if(selection)window.GuardrailStages.renderDetails(selection,$('replay-result-content'),$('replay-explanation-content'));
-    },{material:item.kind==='output'?{text:item.answer}:null});
+    },{material:item.kind==='output'?{text:item.answer}:null,explanations:index.explanations?.[item.id]});
   }
   for(const saved of window.GuardrailHistory?.read('replay')||[]){
     try{

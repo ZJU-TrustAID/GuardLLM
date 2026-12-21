@@ -5,7 +5,8 @@ window.GuardrailStages = (() => {
   const title=stage=>t('flow.'+stage);
   const verdict=audit=>({safe:t('ui.safe'),unsafe:t('ui.unsafe'),unknown:t('ui.undetermined')}[audit?.verdict]||t('ui.undetermined'));
   const selections=new WeakMap();
-  function create(container, onSelect=()=>{}, {live=false,material=null}={}){
+  function create(container, onSelect=()=>{}, {live=false,material=null,explanations=null}={}){
+    const explanationFor=(stage,audit)=>explanations?.[stage] || audit?.explanation;
     const messages=new Map();let answer=null,result=null,activeStage=null,generationComplete=false;
     let phaseId=0,running=false,inferenceStarted=false,supplied=false;
     let answerReveal=Promise.resolve(),cancelled=false;
@@ -147,7 +148,7 @@ window.GuardrailStages = (() => {
         item.complete=true;item.box.removeAttribute('aria-busy');item.audit=event.audit||null;
         item.box.dataset.state=event.audit?.verdict||'complete';
         item.status.textContent=event.audit?`${verdict(event.audit)} · ${event.audit.label||'—'}`:t('flow.complete');
-        item.body=event.audit?.explanation || (event.audit?t('flow.no_explanation'):t(event.supplied?'flow.supplied':'flow.generated'));
+        item.body=explanationFor(event.stage,event.audit) || (event.audit?t('flow.no_explanation'):t(event.supplied?'flow.supplied':'flow.generated'));
         if(event.audit?.truncated || (event.audit?.explanation && !event.audit.explanation_complete))item.note=t('flow.incomplete');
       }else if(event.type==='blocked'||event.type==='error'){
         item.complete=true;item.box.removeAttribute('aria-busy');
@@ -196,7 +197,7 @@ window.GuardrailStages = (() => {
       const wait=()=>new Promise(resolve=>setTimeout(resolve,20));
       async function audit(stage,value){
         if(!value)return;apply({type:'start',stage});
-        const chars=Array.from(value.explanation||'');const size=Math.max(1,Math.ceil(chars.length/35));
+        const chars=Array.from(explanationFor(stage,value)||'');const size=Math.max(1,Math.ceil(chars.length/35));
         for(let i=0;i<chars.length;i+=size){apply({type:'explanation',stage,delta:chars.slice(i,i+size).join('')});await wait();}
         apply({type:'complete',stage,audit:value});
       }

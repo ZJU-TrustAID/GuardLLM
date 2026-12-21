@@ -22,6 +22,18 @@ def test_chinese_capture_is_preserved():
     assert migrated == archived
 
 
+def test_chinese_display_explanations_cover_recorded_audits():
+    translations = json.loads((CONTENT/'zh/index.json').read_text())['explanations']
+    for case in PACKS['zh']['cases']:
+        result = case['response']
+        stages = {stage for stage in ('input_audit', 'output_audit') if result.get(stage)}
+        if result['stage'] != 'chat':
+            stages = {result['stage'] + '_audit'}
+        translated = translations[case['id']]
+        assert set(translated) == stages
+        assert all(re.search(r'[\u4e00-\u9fff]', text) for text in translated.values())
+
+
 @pytest.mark.parametrize('language', ['zh','en'])
 def test_content_pack_index_and_inputs(language):
     pack = CONTENT/language
