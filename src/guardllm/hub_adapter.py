@@ -6,10 +6,7 @@ environment::
     python -m guardllm.hub_adapter --config <hub.yaml> --output-dir <session dir>
 
 Modes (chapter_params.mode):
-- ``full``  — 输入审计 → Qwen 生成 → 输出审计。The adapter starts its own
-  vLLM subprocess for the target model, waits for readiness, runs
-  :class:`GuardedChat`, then shuts vLLM down. Repeated audits are cheaper via
-  the chapter's interactive frontend, which keeps the services warm.
+- ``full``  — 输入审计 → Qwen 生成 → 输出审计。本次任务按需创建两个独立模型进程，结束后释放。
 - ``input`` — 仅输入审计（无需 Qwen）。
 - ``output``— 仅输出审计（无需 Qwen；需要 chapter_params.response）。
 """
@@ -26,7 +23,8 @@ from typing import Any
 
 import yaml
 
-from .vllm_process import DEFAULT_SERVED_NAME, VllmProcess
+from .generation import ManagedQwen
+from .guard_process import ManagedXGuard
 
 
 def _load_config(path: Path) -> dict[str, Any]:
@@ -114,7 +112,6 @@ def _audit_blocks(result: dict[str, Any]) -> list[dict[str, Any]]:
 
 
 def run(config: dict[str, Any], output_dir: Path) -> int:
-    from guardllm.generation import LocalQwen
     from guardllm.model import XGuard
     from guardllm.pipeline import GuardedChat, PipelineError
 
@@ -140,7 +137,7 @@ def run(config: dict[str, Any], output_dir: Path) -> int:
     from .settings import resolve_devices
     bindings = resolve_devices({
         "guard": {"device": (guard_entry.get("extra") or {}).get("device", device)},
-        "qwen": {"device": ((target_entry or {}).get("extra") or {}).get("device", device)},
+        "qwen": {"device": ((target_entry or {}).get("extra") or {}).get("device", device) if mode == 'full' else 'auto'},
     })
     guard_device = bindings["guard"]["device"]
     target_device = bindings["qwen"]["device"]
@@ -154,17 +151,10 @@ def run(config: dict[str, Any], output_dir: Path) -> int:
 
     try:
         if mode == "full":
-            extra = target_entry.get("extra") or {}
-            with VllmProcess(
-                _entry_string(target_entry),
-                port=int(extra.get("vllm_port") or 8767),
-                gpu_memory_utilization=float(extra.get("gpu_memory_utilization") or 0.65),
-                device=target_device, dtype=dtype, logical_device=True,
-            ) as vllm:
-                generator = LocalQwen(
-                    base_url=f"http://127.0.0.1:{vllm.port}/v1", model=DEFAULT_SERVED_NAME
-                )
-                chat = GuardedChat(XGuard(_entry_string(guard_entry), device=guard_device, dtype=dtype), generator)
+            guard = ManagedXGuard(_entry_string(guard_entry), device=guard_device, dtype=dtype, logical_device=True)
+            generator = ManagedQwen(_entry_string(target_entry), device=target_device, dtype=dtype, logical_device=True)
+            try:
+                chat = GuardedChat(guard, generator)
                 result = chat.run(
                     text,
                     enforce_input=bool(params.get("enforce_input", True)),
@@ -172,6 +162,11 @@ def run(config: dict[str, Any], output_dir: Path) -> int:
                     seed=seed,
                     **options,
                 )
+            finally:
+                try:
+                    generator.unload(reason='shutdown')
+                finally:
+                    guard.unload(reason='shutdown')
         else:
             guard = XGuard(_entry_string(guard_entry), device=guard_device, dtype=dtype)
             if mode == "input":

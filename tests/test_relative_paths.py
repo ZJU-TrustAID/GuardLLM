@@ -11,7 +11,7 @@ import yaml
 from guardllm import api, cli, launcher
 from guardllm.model_source import resolve_model_source
 from guardllm.settings import EnvironmentSettings, snapshot, validate_entry
-from test_public_api import Guard
+from test_public_api import Guard, Generator
 from test_server import running_server, send
 from test_settings import config
 
@@ -56,21 +56,12 @@ def test_python_freezes_both_model_paths_before_lazy_audit(tmp_path, config, mon
             seen.append(('guard', Path(model)/'config.json'))
             assert json.loads(seen[-1][1].read_text())['model_type'] == 'test'
             super().__init__(**kwargs)
-    class Process:
-        process = None
-        resolved_model = None
-        load_progress = type('Progress', (), {'value': None})()
+    class Target(Generator):
         def __init__(self, model, *args, **kwargs):
             seen.append(('target', Path(model)/'config.json'))
             assert json.loads(seen[-1][1].read_text())['model_type'] == 'test'
-        def __enter__(self):
-            self.process = type('Child', (), {'poll': lambda self: None})()
-        def __exit__(self, *args):
-            self.process = None
     monkeypatch.setattr(api, 'ManagedXGuard', ReadingGuard)
-    monkeypatch.setattr(api, 'VllmProcess', Process)
-    monkeypatch.setattr(api.LocalQwen, 'generate', lambda *args, **kwargs:
-                        {'response': 'answer', 'truncated': False})
+    monkeypatch.setattr(api, 'ManagedQwen', Target)
     monkeypatch.chdir(tmp_path)
     with api.Guardrail('./guard', target_model='./target', guard_device='cuda:4',
                        target_device='cuda:5') as session:

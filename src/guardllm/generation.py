@@ -1,15 +1,21 @@
-"""Local Qwen generation over the loopback vLLM service."""
+"""Managed Transformers generation and optional external chat services."""
 from __future__ import annotations
 
 from .lang import tr
-from .cancellation import (Cancelled, current, check as check_cancelled, http_scope,
+from .cancellation import (check as check_cancelled, http_scope,
                            CancellableHTTPHandler, CancellableHTTPSHandler)
 
+from .guard_process import ManagedWorker
+from .model import XGuard
+from .model_source import resolve_model_source
+from pathlib import Path
+from threading import Lock
 import json
 import time
 from urllib.error import HTTPError, URLError
 from urllib.request import ProxyHandler, Request, build_opener
 
+DEFAULT_TARGET_MODEL = 'Qwen/Qwen3.5-9B'
 DEFAULT_QWEN_URL = "http://127.0.0.1:8767/v1"
 DEFAULT_QWEN_MODEL = "qwen3.5-9b"
 
@@ -117,85 +123,33 @@ class LocalQwen:
         }
 
 
-class ManagedQwen(LocalQwen):
-    """A locally owned vLLM process, started only by a generation request."""
-    managed = True
+class ManagedQwen(ManagedWorker):
+    role = 'qwen'
+    required_file = 'config.json'
+    event_type = 'progress'
 
-    def __init__(self, process, *, device="auto", dtype="auto", **kwargs):
-        super().__init__(**kwargs)
-        import threading
-        self.process = process
+    def __init__(self, model_path=DEFAULT_TARGET_MODEL, *, device='auto', dtype='auto', max_input_tokens=8192,
+                 request_timeout=3600, stop_timeout=5, worker_env=None, logical_device=False):
+        if dtype not in XGuard.ALLOWED_DTYPES:
+            raise ValueError(tr('msg.dtype.must.be.one.of', p0=sorted(XGuard.ALLOWED_DTYPES)))
+        self.model_path = self.requested_model = resolve_model_source(model_path)
         self.device, self.dtype = device, dtype
-        self.state = "unloaded"
-        self._lock = threading.RLock()
-        self._closing = threading.Event()
-        self.process.stop_event = self._closing
+        self.max_input_tokens = max_input_tokens
+        self.state = 'unloaded'
+        self._lock = Lock()
+        self._init_worker(request_timeout, stop_timeout, worker_env, logical_device)
 
-    def lifecycle_status(self):
-        process = self.process.process
-        state = self.state
-        if state == "ready" and (process is None or process.poll() is not None):
-            state = "error"
-        progress = getattr(getattr(self.process, 'load_progress', None), 'value', None)
-        if state == 'loading' and (progress or {}).get('stage') == 'download':
-            state = 'downloading'
-        return {"model": self.model, "model_name": "Qwen3.5-9B", "state": state,
-                "progress": progress,
-                "model_path": getattr(self.process, 'resolved_model', None) or getattr(self, "model_path", self.model),
-                "loaded": state == "ready", "device": self.device, "dtype": self.dtype,
-                "managed": True}
-
-    metadata = lifecycle_status
-
-    def _ensure_loaded(self):
-        import logging
-        with self._lock:
-            if self._closing.is_set():
-                raise RuntimeError(tr("msg.the.service.is.stopping"))
-            if self.lifecycle_status()["state"] == "ready":
-                return
-            self.state = "loading"
-            logging.getLogger(__name__).info("Qwen loading (reload)")
-            try:
-                if self.process.process is not None:
-                    self.process.__exit__()
-                self.process.__enter__()
-                self.state = "ready"
-            except BaseException:
-                self.state = "error"
-                raise
+    def _model_metadata(self):
+        return {'model': self.requested_model, 'model_name': Path(self.requested_model).name,
+                'model_path': self.model_path, 'device': self.device, 'dtype': self.dtype, 'managed': True}
 
     def generate(self, text, *, max_new_tokens=512, seed=None, on_progress=None):
-        # Validate before loading, including when used outside the web server.
         if not isinstance(text, str) or not text.strip():
-            raise ValueError(tr("msg.qwen.input.must.not.be.empty"))
+            raise ValueError(tr('msg.qwen.input.must.not.be.empty'))
         if type(max_new_tokens) is not int or not 32 <= max_new_tokens <= 2048:
-            raise ValueError(tr("msg.generation.length.must.be.an.integer.between.32.and.2048"))
-        token = current()
-        try:
-            self._ensure_loaded()
-            if token is None:
-                return super().generate(text, max_new_tokens=max_new_tokens, seed=seed, on_progress=on_progress)
-            with token.interrupt_with(self.process.interrupt):
-                return super().generate(text, max_new_tokens=max_new_tokens, seed=seed, on_progress=on_progress)
-        except BaseException:
-            if token is not None and token.event.is_set():
-                try:
-                    self.unload(reason="cancel")
-                except BaseException:
-                    token.cleanup_error = True
-                    raise
-                raise Cancelled() from None
-            raise
+            raise ValueError(tr('msg.generation.length.must.be.an.integer.between.32.and.2048'))
+        return self._request({'type': 'generate', 'text': text, 'max_new_tokens': max_new_tokens,
+                              'seed': seed}, on_progress)
 
-    def unload(self, reason="manual"):
-        if reason == "shutdown":
-            self._closing.set()
-        with self._lock:
-            self.state = "unloading"
-            try:
-                self.process.__exit__()
-                self.state = "unloaded"
-            except BaseException:
-                self.state = "error"
-                raise
+    def _result(self, result):
+        return result

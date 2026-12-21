@@ -66,6 +66,7 @@ def test_create_then_rerun_in_hub_selected_environment(setup_runner):
         if '-n' in args:
             assert args[args.index('-n') + 1] == 'selected-env'
     install = next(c['args'] for c in commands if 'install' in c['args'])
+    assert 'vllm' not in str(commands)
     assert '--no-input' in install
     assert str(SCRIPT.parents[0]) in install[install.index('-e') + 1]
     assert any(c['args'][-3:] == ['-m', 'pip', 'check'] for c in commands)

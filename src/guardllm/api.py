@@ -1,18 +1,13 @@
 """Public task API. Configuration is cheap; model processes are lazy and owned."""
 from contextlib import contextmanager
-import socket
-from pathlib import Path
 from threading import Event, Lock, Thread
 
 from .guard_process import ManagedXGuard
-from .generation import LocalQwen, ManagedQwen
+from .generation import DEFAULT_QWEN_MODEL, DEFAULT_TARGET_MODEL, LocalQwen, ManagedQwen
 from .model import DEFAULT_MODEL, validate_check
 from .pipeline import GuardedChat
 from .reports import AuditReport
 from .settings import device_value, resolve_devices
-from .vllm_process import VllmProcess, DEFAULT_SERVED_NAME
-
-DEFAULT_TARGET_MODEL = 'Qwen/Qwen3.5-9B'
 
 
 class Guardrail:
@@ -20,14 +15,13 @@ class Guardrail:
 
     ``on_event(dict)`` receives phase, model status, explanation and release
     events. Unreviewed generation text is never emitted as a progress event.
-    Explicit CUDA devices are physical indices, matching the web demo.
+    Explicit CUDA devices are physical indices. The web demo uses visible indices.
     """
 
     def __init__(self, guard_model=DEFAULT_MODEL, *, guard_device='auto',
                  target_model=DEFAULT_TARGET_MODEL, target_device='auto',
                  dtype='auto', seed=0, max_input_tokens=8192,
-                 target_url=None, target_served_name=DEFAULT_SERVED_NAME,
-                 target_port=None, gpu_memory_utilization=0.45,
+                 target_url=None, target_served_name=DEFAULT_QWEN_MODEL,
                  startup_timeout=3600):
         device_value(guard_device, 'guard')
         device_value(target_device, 'target')
@@ -35,10 +29,6 @@ class Guardrail:
             raise ValueError('seed must be a nonnegative integer')
         if dtype not in ManagedXGuard.ALLOWED_DTYPES:
             raise ValueError('invalid dtype')
-        if not 0 < gpu_memory_utilization < 1:
-            raise ValueError('gpu_memory_utilization must be between 0 and 1')
-        if target_port is not None and (type(target_port) is not int or not 1 <= target_port <= 65535):
-            raise ValueError('target_port must be between 1 and 65535')
         from .model_source import resolve_model_source
         # Freeze local paths now: lazy model loading may happen after a chdir().
         self.guard_model = resolve_model_source(guard_model)
@@ -46,7 +36,6 @@ class Guardrail:
         self.guard_device, self.target_device = guard_device, target_device
         self.dtype, self.seed, self.max_input_tokens = dtype, seed, max_input_tokens
         self.target_url, self.target_served_name = target_url, target_served_name
-        self.target_port, self.gpu_memory_utilization = target_port, gpu_memory_utilization
         self.startup_timeout = startup_timeout
         self._guard = self._generator = None
         self._closed = False
@@ -91,20 +80,11 @@ class Guardrail:
                 bindings = resolve_devices({'guard': {'device': self._guard.device},
                                             'qwen': {'device': self.target_device}})
                 device = bindings['qwen']['device']
-                if not device.startswith('cuda:'):
-                    raise ValueError('dynamic generation requires an available CUDA GPU')
-                port = self.target_port
-                if port is None:
-                    with socket.socket() as sock:
-                        sock.bind(('127.0.0.1', 0))
-                        port = sock.getsockname()[1]
-                log_path = Path("runs") / f"guardrail-vllm-{port}.log"
-                log_path.parent.mkdir(parents=True, exist_ok=True)
-                process = VllmProcess(self.target_model, port, self.gpu_memory_utilization,
-                    device=device, dtype=self.dtype, timeout=self.startup_timeout,
-                    reuse_existing=False, log_path=str(log_path), logical_device=self.target_device == 'auto')
-                self._generator = ManagedQwen(process, device=device, dtype=self.dtype,
-                    base_url=f'http://127.0.0.1:{port}/v1', model=DEFAULT_SERVED_NAME)
+                self._generator = ManagedQwen(self.target_model, device=device, dtype=self.dtype,
+                                              max_input_tokens=self.max_input_tokens,
+                                              request_timeout=self.startup_timeout,
+                                              logical_device=self.target_device == 'auto',
+                                              worker_env={'HF_HUB_DISABLE_PROGRESS_BARS': '1', 'TRANSFORMERS_VERBOSITY': 'error'})
         return self._generator
 
     @contextmanager

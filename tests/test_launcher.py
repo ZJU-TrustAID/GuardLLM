@@ -11,7 +11,7 @@ from urllib.request import ProxyHandler, build_opener
 
 import pytest
 
-from guardllm.launcher import build_commands, qwen_env
+from guardllm.launcher import build_command
 
 
 FAKE_SERVICE = '''
@@ -38,11 +38,11 @@ if Path(name + ".fail").exists():
 worker = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(300)"])
 Path(name + ".worker").write_text(str(worker.pid))
 
-owned_vllm = None
+owned_qwen = None
 
 def stop(signum, frame):
-    if owned_vllm is not None:
-        owned_vllm.__exit__()
+    if owned_qwen is not None:
+        owned_qwen.unload(reason='shutdown')
     worker.wait(timeout=3)
     Path(name + ".stopped").touch()
     sys.exit(0)
@@ -51,14 +51,12 @@ signal.signal(signal.SIGTERM, stop)
 
 class Handler(BaseHTTPRequestHandler):
     def do_GET(self):
-        global owned_vllm
+        global owned_qwen
         if self.path == "/generate" and name == "guard":
-            from guardllm.vllm_process import VllmProcess
-            config = json.loads(os.environ["GUARDRAIL_MANAGED_QWEN"])
-            owned_vllm = VllmProcess("test", config["port"], 0.45,
-                command=config["command"], cwd=config["cwd"],
-                pid_file=config["pid_file"], reuse_existing=False)
-            owned_vllm.__enter__()
+            from guardllm.generation import ManagedQwen
+            owned_qwen = ManagedQwen(str(Path('models/qwen').resolve()),device='cpu')
+            owned_qwen._start()
+            Path('qwen.worker').write_text(str(owned_qwen.process.pid))
         self.send_response(503 if Path(name + ".unready").exists() else 200)
         self.end_headers()
     def log_message(self, *args):
@@ -91,13 +89,12 @@ def setup(tmp_path):
         model = root / "models" / name
         model.mkdir(parents=True)
         (model / filename).write_text("{}")
-    with socket.create_server(("127.0.0.1", 0)) as first, socket.create_server(("127.0.0.1", 0)) as second:
-        web_port, qwen_port = first.getsockname()[1], second.getsockname()[1]
+    with socket.create_server(('127.0.0.1', 0)) as listener:
+        web_port = listener.getsockname()[1]
     config = {
         "guard": {"model": "models/guard", "device": "auto",
                   "command": [sys.executable, str(script), "guard"]},
-        "qwen": {"model": "models/qwen", "command": [sys.executable, str(script), "qwen"],
-                 "port": qwen_port, "gpu_memory_utilization": 0.65},
+        "qwen": {"model": "models/qwen", "device": "auto"},
         "web": {"host": "127.0.0.1", "port": web_port},
         "startup_timeout": 5,
     }
@@ -129,48 +126,45 @@ def launch(setup):
         process.communicate(timeout=15)
 
 
-def test_commands_use_project_relative_models_and_matching_qwen_port(setup):
+def test_command_uses_project_relative_models_without_qwen_port(setup):
     root, config = setup
-    qwen, guard = build_commands(config, root)
-    assert str(root / "models/qwen") in qwen
+    guard = build_command(config, root)
+    assert guard[guard.index("--qwen-model") + 1] == str(root / "models/qwen")
     assert guard[guard.index("--model") + 1] == str(root / "models/guard")
-    assert guard[guard.index("--qwen-url") + 1] == f"http://127.0.0.1:{config['qwen']['port']}/v1"
+    assert "--qwen-url" not in guard
 
 
 def test_dtype_is_forwarded_to_both_services(setup):
     root, config = setup
     config["guard"]["dtype"] = "bfloat16"
     config["qwen"]["dtype"] = "bfloat16"
-    qwen, guard = build_commands(config, root)
-    assert qwen[qwen.index("--dtype") + 1] == "bfloat16"
+    guard = build_command(config, root)
+    assert guard[guard.index("--qwen-dtype") + 1] == "bfloat16"
     assert guard[guard.index("--dtype") + 1] == "bfloat16"
 
 
-def test_dtype_defaults_to_auto_without_vllm_flag(setup):
+def test_dtype_defaults_to_auto_for_both_models(setup):
     root, config = setup
-    qwen, guard = build_commands(config, root)
-    assert "--dtype" not in qwen
+    guard = build_command(config, root)
+    assert guard[guard.index("--qwen-dtype") + 1] == "auto"
     assert guard[guard.index("--dtype") + 1] == "auto"
 
 
-def test_qwen_env_pins_visible_device_from_config():
-    env = qwen_env({"qwen": {"device": "cuda:5"}}, {"PATH": "/bin"})
-    assert env["CUDA_VISIBLE_DEVICES"] == "5"
-    assert env["PATH"] == "/bin"
-
-
-def test_qwen_env_without_explicit_device_keeps_environment():
-    for device in ("auto", "", None):
-        env = qwen_env({"qwen": {"device": device}}, {"PATH": "/bin"})
-        assert "CUDA_VISIBLE_DEVICES" not in env
+@pytest.mark.parametrize('device', ['auto', 'cpu', 'mps', 'cuda:5'])
+def test_qwen_device_is_independent(setup, device):
+    root, config = setup
+    config['qwen']['device'] = device
+    command = build_command(config, root)
+    assert command[command.index('--qwen-device') + 1] == device
+    assert command[command.index('--device') + 1] == 'auto'
 
 
 def test_hugging_face_ids_are_passed_unchanged_without_local_weights(setup):
     root, config = setup
     config["guard"]["model"] = "Alibaba-AAIG/YuFeng-XGuard-Reason-8B"
     config["qwen"]["model"] = "Qwen/Qwen3.5-9B"
-    qwen, guard = build_commands(config, root)
-    assert qwen[qwen.index("serve") + 1] == config["qwen"]["model"]
+    guard = build_command(config, root)
+    assert guard[guard.index("--qwen-model") + 1] == config["qwen"]["model"]
     assert guard[guard.index("--model") + 1] == config["guard"]["model"]
 
 
@@ -292,7 +286,7 @@ def test_local_config_takes_precedence(setup, launch):
 
 @pytest.mark.parametrize("crash", [False, True])
 def test_launcher_cleans_lazily_started_qwen_even_after_web_crash(setup, launch, crash):
-    from test_vllm_process import alive
+    from test_guard_process import alive
     root, config = setup
     process = launch()
     opener = build_opener(ProxyHandler({}))
@@ -320,17 +314,17 @@ def test_launcher_cleans_lazily_started_qwen_even_after_web_crash(setup, launch,
 
 def test_idle_config_defaults_and_overrides(setup):
     root, config = setup
-    _, guard = build_commands(config, root)
+    guard = build_command(config, root)
     assert guard[guard.index("--idle-unload-minutes") + 1] == "30"
     assert guard[guard.index("--qwen-idle-unload-minutes") + 1] == "15"
     config["guard"]["idle_unload_minutes"] = 0
     config["qwen"]["idle_unload_minutes"] = 0.5
-    _, guard = build_commands(config, root)
+    guard = build_command(config, root)
     assert guard[guard.index("--idle-unload-minutes") + 1] == "0"
     assert guard[guard.index("--qwen-idle-unload-minutes") + 1] == "0.5"
     config["guard"]["idle_unload_minutes"] = -1
     with pytest.raises(ValueError, match="idle_unload_minutes"):
-        build_commands(config, root)
+        build_command(config, root)
 
 
 def test_cli_port_overrides_saved_card_without_rewriting_config(setup, monkeypatch):
@@ -348,7 +342,7 @@ def test_cli_port_overrides_saved_card_without_rewriting_config(setup, monkeypat
     monkeypatch.setattr(sys, 'argv', ['server.py', '--port', '18766'])
     assert launcher.main(root=root) == 0
     assert seen[0]['web']['port'] == 18766
-    assert seen[0]['qwen']['port'] == config['qwen']['port']
+    assert seen[0]['qwen'] == {**config['qwen'], 'model': str(root / 'models/qwen')}
     assert path.read_text() == original
 
 

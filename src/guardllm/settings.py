@@ -6,6 +6,7 @@ import json
 import os
 from pathlib import Path
 import re
+import sys
 import tempfile
 from threading import Lock
 
@@ -25,10 +26,8 @@ def gpu_devices():
 
 
 def device_value(value, role):
-    if not isinstance(value, str) or not re.fullmatch(r'auto|cpu|cuda:\d+', value):
+    if not isinstance(value, str) or not re.fullmatch(r'auto|cpu|mps|cuda:\d+', value):
         raise ValueError(tr("msg.device.must.be.auto.cpu.or.cuda.n"))
-    if role == 'target' and value == 'cpu':
-        raise ValueError(tr("msg.the.qwen.vllm.backend.requires.a.cuda.gpu"))
     return value
 
 
@@ -39,11 +38,11 @@ def resolve_devices(config):
     used = {s.get('device') for s in (config['guard'], config['qwen']) if s.get('device', '').startswith('cuda:')}
     for role, section in ROLE_SECTIONS.items():
         requested = device_value(config[section].get('device', 'auto'), role)
-        if requested == 'auto':
+        if requested == 'auto' and sys.platform != 'darwin':
             if available is None:
                 available = sorted(gpu_devices(), key=lambda g: g['memory_free_mb'] or 0, reverse=True)
             candidates = [g for g in available if 'cuda:' + str(g['index']) not in used] or available
-            requested = 'cuda:' + str(candidates[0]['index']) if candidates else 'cpu' if role == 'guard' else 'auto'
+            requested = 'cuda:' + str(candidates[0]['index']) if candidates else 'cpu'
         config[section]['device'] = requested
         used.add(requested)
     return config
@@ -127,10 +126,10 @@ def load_card_overrides(config, root):
 
 
 class EnvironmentSettings:
-    def __init__(self, root, active_config):
+    def __init__(self, root, active_config, *, load_saved=True):
         self.root = Path(root).resolve()
         self.active = resolve_config_models(active_config, self.root)
-        self.saved = load_card_overrides(self.active, self.root)
+        self.saved = load_card_overrides(self.active, self.root) if load_saved else deepcopy(self.active)
         self._lock = Lock()
 
     def describe(self):

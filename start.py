@@ -1,4 +1,4 @@
-"""Start both services directly from a source checkout."""
+"""Start the workbench directly from a source checkout."""
 from pathlib import Path
 import sys
 

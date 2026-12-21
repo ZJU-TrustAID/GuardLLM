@@ -1,4 +1,4 @@
-"""Owned XGuard process with JSON IPC and an owner-disconnect watchdog."""
+"""Owned Transformers process with JSON IPC and an owner-disconnect watchdog."""
 from __future__ import annotations
 
 import argparse
@@ -40,6 +40,10 @@ def serve(channel, factory=XGuard):
         first = commands.get()
         if first.get("type") != "init":
             raise ValueError("Expected worker initialization")
+        generation = first.get('role') == 'qwen'
+        if generation:
+            from .qwen import QwenGenerator
+            factory = QwenGenerator
         model = factory(**first["config"])
 
         def status():
@@ -53,9 +57,18 @@ def serve(channel, factory=XGuard):
         model.load_progress = Progress()
         while True:
             command = commands.get()
-            if command.get("type") != "check":
+            if command.get('type') != ('generate' if generation else 'check'):
                 raise ValueError("Unexpected worker command")
             with request_context(command.get("lang", "zh")):
+                if generation:
+                    def progress(count):
+                        send({'type': 'progress', 'delta': count})
+
+                    result = model.generate(command['text'], max_new_tokens=command['max_new_tokens'],
+                                            seed=command['seed'], on_progress=progress if command['stream'] else None)
+                    status()
+                    send({'type': 'result', 'result': result})
+                    continue
                 callback = (lambda delta: send({"type": "explanation", "delta": delta})) if command["stream"] else None
                 kwargs = {key: command[key] for key in ("explain", "max_new_tokens", "policy")}
                 kwargs["on_explanation"] = callback
@@ -66,7 +79,7 @@ def serve(channel, factory=XGuard):
                 status()
                 send({"type": "result", "result": result.to_dict()})
     except Exception as exc:
-        logging.exception("XGuard worker failed")
+        logging.exception("Model worker failed")
         send({"type": "error", "kind": type(exc).__name__, "message": str(exc)})
 
 

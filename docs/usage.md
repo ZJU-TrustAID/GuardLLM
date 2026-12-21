@@ -13,7 +13,7 @@ conda activate guardllm
 
 安装脚本创建 Python 环境、安装依赖并自检，不启动服务、不下载权重。前端不需要安装 Node.js。已有环境可重复运行脚本补装依赖；代码更新后，运行 `python -m pip install -e .` 可更新命令入口。
 
-模型既可填写本地目录，也可填写 Hugging Face ID。使用仓库 ID 时，先复用 `models/<org>/<name>` 或旧的 `models/<name>` 中的完整副本，缺失时下载到前者。集成部署复用 TrustLLM 共享模型目录。CLI 和 Python 的 `guard_device` 与 `target_device` 分别指定物理显卡。网页按服务可见顺序编号，例如服务以 `CUDA_VISIBLE_DEVICES=3,2` 启动时，网页的 `cuda:0` 对应物理卡 3。静态审计不启动生成模型。
+模型既可填写本地目录，也可填写 Hugging Face ID。使用仓库 ID 时，先复用 `models/<org>/<name>` 或旧的 `models/<name>` 中的完整副本，缺失时下载到前者。集成部署复用 TrustLLM 共享模型目录。本地 XGuard 和 Qwen 都通过 Transformers 运行。`guard_device` 与 `target_device` 可独立指定为 `auto`、`cpu`、`mps`（实验性）或 `cuda:N`。Mac 上可同时选择 `mps`，精度使用 `auto`。CLI 和 Python 显式指定 CUDA 编号时使用物理卡号。网页按服务可见顺序编号，例如服务以 `CUDA_VISIBLE_DEVICES=3,2` 启动时，网页的 `cuda:0` 对应物理卡 3。静态审计不启动生成模型。
 
 ## 2. 命令行调用
 
@@ -48,7 +48,7 @@ guardrail audit-in-chat \
   --out outputs/chat_audit.json
 ```
 
-上述设备编号只是示例，应选择自己可用的设备。动态任务自动管理本次生成服务，输入被拦截时不启动生成模型。任务正常结束、异常或 Ctrl+C 中断时清理自己启动的进程。不接管已经占用端口的外部服务。
+上述设备编号只是示例，应选择自己可用的设备。动态任务自动管理本次模型子进程，输入被拦截时不启动生成模型。任务正常结束、异常或 Ctrl+C 中断时清理自己启动的进程。本地生成不占用独立端口。
 
 同样可以使用配套 YAML：
 
@@ -124,7 +124,7 @@ if report["release_allowed"]:
 guard.close()
 ```
 
-不需要提前启动生成服务。同一 `Guardrail` 实例可复用模型处理多次请求，调用 `guard.close()` 退出受管模型进程并回收 CUDA 上下文。关闭后的实例不能继续审计。这里的生命周期是 Python 会话，与网页的空闲定时释放分别管理。
+不需要提前启动生成服务。同一 `Guardrail` 实例可复用模型处理多次请求，调用 `guard.close()` 退出受管模型进程并释放资源。每次调用只传入当前问题，不自动带入历史对话。关闭后的实例不能继续审计。这里的生命周期是 Python 会话，与网页的空闲定时释放分别管理。
 
 三种方法都返回 `AuditReport`：`print(report)` 显示报告，`report.save(path)` 保存完整 JSON，`report.to_dict()` 返回独立字典副本，`report[key]` 读取字段。动态报告包含 `input_audit`、`generation`、`output_audit` 和 `release_allowed`；未执行阶段为 `None`。仅 `status == "completed"` 不代表放行，应检查 `release_allowed`。
 

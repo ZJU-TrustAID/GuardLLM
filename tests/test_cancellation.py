@@ -4,10 +4,6 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import json
 import os
 from pathlib import Path
-import signal
-import socket
-import subprocess
-import sys
 from threading import Event, Thread
 import time
 import uuid
@@ -18,12 +14,8 @@ from guardllm.cancellation import Cancellation, Cancelled, scope, current, check
 from guardllm.jobs import BackgroundJobs
 from guardllm.generation import LocalQwen, ManagedQwen
 from guardllm.server import make_server
-from guardllm.snapshot_worker import resolve_in_worker
-from guardllm.model_paths import ModelLoadProgress
-from guardllm.vllm_process import VllmProcess
 from test_guard_process import worker, alive, eventually
 from test_server import send, urlopen, FakeGuard
-from test_launcher import FAKE_SERVICE
 
 
 def test_https_handler_matches_the_python_connection_api(monkeypatch):
@@ -165,8 +157,7 @@ def test_cleanup_failure_is_not_reported_as_successful_cancel():
 
 
 @pytest.mark.parametrize('headers_first', [False, True])
-@pytest.mark.parametrize('managed', [False, True])
-def test_cancel_blocked_generation_connection(headers_first, managed):
+def test_cancel_blocked_external_generation_connection(headers_first):
     started, release = Event(), Event()
     class Handler(BaseHTTPRequestHandler):
         def do_POST(self):
@@ -178,14 +169,7 @@ def test_cancel_blocked_generation_connection(headers_first, managed):
         def log_message(self,*args): pass
     server=ThreadingHTTPServer(('127.0.0.1',0),Handler);server.daemon_threads=True
     thread=Thread(target=server.serve_forever,daemon=True);thread.start()
-    process = None
-    if managed:
-        process=VllmProcess('test',0,.1,command=[sys.executable,'-c','import time; time.sleep(30)'])
-        process.process=subprocess.Popen(process.command,start_new_session=True)
-        client=ManagedQwen(process,base_url=f'http://127.0.0.1:{server.server_port}/v1')
-        client.state='ready'
-    else:
-        client=LocalQwen(base_url=f'http://127.0.0.1:{server.server_port}/v1')
+    client=LocalQwen(base_url=f'http://127.0.0.1:{server.server_port}/v1')
     token=Cancellation()
     def run():
         with scope(token):return client.generate('hello',on_progress=lambda count: None)
@@ -196,38 +180,12 @@ def test_cancel_blocked_generation_connection(headers_first, managed):
             token.cancel()
             with pytest.raises((Cancelled, RuntimeError, OSError)):
                 future.result(timeout=3)
-            if managed:assert process.process is None and client.state=='unloaded'
         assert server.socket.fileno()>=0  # External HTTP service is not terminated.
     finally:
         release.set();server.shutdown();server.server_close();thread.join(timeout=3)
-        if process:process.__exit__()
-
-
-def test_cancel_vllm_loading_and_retry(tmp_path):
-    script=tmp_path/'service.py';script.write_text(FAKE_SERVICE)
-    (tmp_path/'qwen.unready').touch()
-    with socket.create_server(('127.0.0.1',0)) as sock: port=sock.getsockname()[1]
-    process=VllmProcess('test',port,.1,command=[sys.executable,str(script),'qwen','--host','127.0.0.1','--port',str(port)],cwd=tmp_path,timeout=30,reuse_existing=False)
-    token=Cancellation()
-    def run():
-        with scope(token):process.__enter__()
-    try:
-        with ThreadPoolExecutor(max_workers=1) as pool:
-            future=pool.submit(run)
-            eventually(lambda: tmp_path.joinpath('qwen.worker').exists())
-            pid=process.process.pid;child=int(tmp_path.joinpath('qwen.worker').read_text())
-            token.cancel()
-            with pytest.raises(Cancelled):future.result(timeout=3)
-            assert process.process is None and not alive(pid)
-            eventually(lambda: not alive(child))
-        tmp_path.joinpath('qwen.unready').unlink()
-        process.__enter__();assert process.process.poll() is None
-    finally:process.__exit__()
 
 
 def test_cancel_download_stops_actual_download_process(tmp_path, monkeypatch):
-    # A stand-in Hugging Face module blocks before any bytes arrive. It runs
-    # inside the real snapshot worker, never downloads or touches a GPU.
     script=tmp_path/'huggingface_hub.py'
     marker=tmp_path/'download.pid'
     script.write_text(f'''import os,time
@@ -244,18 +202,21 @@ def snapshot_download(**kwargs):
     # leaves only an empty/incomplete cache directory, which is removed below.
     repo='CancelTest/'+uuid.uuid4().hex
     directory=model_paths.local_model_directory(repo)
-    token=Cancellation();progress=ModelLoadProgress()
+    token=Cancellation();client=ManagedQwen(repo, device='cpu')
     def run():
-        with scope(token):return resolve_in_worker(repo,progress)
+        with scope(token):return client.generate('hello')
     try:
         with ThreadPoolExecutor(max_workers=1) as pool:
             future=pool.submit(run)
             eventually(lambda: marker.exists())
-            pid=int(marker.read_text());token.cancel()
+            pid = int(marker.read_text())
+            eventually(lambda: client.metadata()['state'] == 'downloading')
+            token.cancel()
             with pytest.raises(Cancelled):future.result(timeout=3)
             eventually(lambda: not alive(pid))
-        assert progress.value['stage']=='download'
+        assert client.process is None and client.state == 'unloaded'
     finally:
+        client.unload(reason='shutdown')
         if directory.exists():
             import shutil
             shutil.rmtree(directory)

@@ -86,6 +86,14 @@ def worker(tmp_path):
         eventually(lambda: not alive(int((tmp_path / "child.pid").read_text())))
 
 
+def test_mps_device_passes_through_to_guard_worker(worker):
+    guard, _, _ = worker
+    guard.device = 'mps'
+    guard.check_input('hello')
+    assert guard._worker_info['visible_devices'] == ''
+    assert guard._worker_info['worker_device'] == 'mps'
+
+
 def test_web_gpu_binding_uses_parent_visible_order(worker, monkeypatch):
     guard, _, _ = worker
     monkeypatch.setenv('CUDA_VISIBLE_DEVICES', '5,3')

@@ -28,7 +28,7 @@ bash setup.sh
 conda activate guardllm
 ```
 
-`setup.sh` 安装本工具包、PyTorch、Transformers、Accelerate 等依赖，不启动服务或下载模型。Linux 下还会安装本地动态审计需要的 vLLM。macOS 下跳过 vLLM，可使用预设回放，内存充足时可用 CPU 进行静态审计；当前不提供 MPS 推理。本地动态审计需要兼容的 NVIDIA GPU。前端无需 Node.js 或单独构建。
+`setup.sh` 安装本工具包、PyTorch、Transformers 和 Accelerate，不启动服务或下载模型。XGuard 与本地 Qwen 各自使用一个 Transformers 子进程，按需加载和复用，不需要 vLLM 或额外的生成服务端口。前端无需 Node.js 或单独构建。
 
 模型可以填写 Hugging Face ID，也可以替换为本地模型目录。首次真实审计或生成时按需加载模型，缺少权重时下载；已有完整本地副本时复用。详细环境与模型设置见[使用指南](docs/usage.md)。
 
@@ -45,6 +45,8 @@ conda activate guardllm
 | 动态审计 | `guard.audit_in_chat(prompt=user_input)` | `guardrail audit-in-chat` | 输入通过后调用生成模型，再审计回答并决定是否放行 |
 
 以下以护栏使用 `cuda:0`、生成模型使用 `cuda:1` 为例，编号应替换为实际可用的物理显卡。两个设备分别配置，CLI 和 Python 不继承网页保存的 GPU 选择。
+
+两个模型均可选择 `auto`、`cuda:N`、`cpu` 或 `mps`（Apple Silicon，实验性）。在 Mac 上可将两个设备都设为 `mps`，精度设为 `auto`。`auto` 设备优先使用可用的 MPS，否则回退到 CPU；显式选择 `mps` 时若不可用会报错。默认 8B 和 9B 模型以 FP16 同时驻留时，仅权重约需 34 GB，另需为系统和推理缓存预留内存。
 
 ### 命令行调用
 

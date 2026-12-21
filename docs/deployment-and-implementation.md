@@ -38,16 +38,15 @@ python scripts/record_replays.py --base-url http://127.0.0.1:8680/proxy/guardrai
 
 ## 1. 配置运行环境
 
-以下步骤面向已安装 Conda / Miniconda 的 Linux 服务器。完整流程需要可用于 PyTorch 和 vLLM 的 NVIDIA GPU、足够容纳两个模型的显存及权重缓存的磁盘空间。首次下载模型需要访问 Hugging Face。前端不需要 Node.js 或单独构建。
+以下步骤适用于已安装 Conda / Miniconda 的 Linux 和 macOS 环境。两个模型均可选择 CUDA、CPU 或 Apple Silicon 的 MPS（实验性）。同时驻留需要容纳两份权重和推理缓存。首次下载模型需要访问 Hugging Face。前端不需要 Node.js 或单独构建。
 
 下载代码后，进入包含 `web_demo/`、`config.json` 和 `pyproject.toml` 的工具包根目录，以下命令均在该目录执行：
 
 ```bash
 cd GuardLLM
-nvidia-smi
 ```
 
-**Guard 和 Qwen 可以共用一个 Python 环境。** Guard 使用 Transformers 加载 YuFeng，Qwen 使用 vLLM；两者共用 Transformers 5.5.4。启动器先启动轻量网页服务，真实生成时再按需启动 Qwen，无需分别启动。
+XGuard 和 Qwen 使用同一环境的 Transformers，分别在独立子进程中加载，按需启动并跨请求复用。
 
 ### 自动配置环境（推荐）
 
@@ -56,11 +55,11 @@ bash setup.sh
 conda activate guardllm
 ```
 
-`setup.sh` 自动创建 Python 3.11 环境，将本工具包的 `model` 依赖、`vllm==0.26.0` 和 `transformers==5.5.4` 一起安装，然后执行 `pip check`、核心依赖导入和 `vllm --version` 检查。重复执行时跳过创建，只补装依赖；脚本本身不启动服务或下载模型权重。
+`setup.sh` 自动创建 Python 3.11 环境，安装本工具包的 `model` 依赖和 `transformers==5.5.4`，然后执行 `pip check` 和导入检查。重复执行时跳过创建，只补装依赖；脚本本身不启动服务或下载模型权重。
 
 `chapter.yaml` 已声明 `setup.conda_env: guardllm`、`setup.script: setup.sh` 和 `timeout: 7200`。Hub 启动章节前端或执行实验前发现环境缺失，会自动运行脚本，成功后继续启动。安装日志写入 `workspace/frontend_servers/guardrail.log` 或本次实验的 `run.log`。
 
-脚本从 `HUB_CONDA_ENV` 读取环境名（默认 `guardllm`），可用 `HUB_PYTHON_VERSION` 覆盖首次创建时的 Python 版本（默认 `3.11`）。Guard 与 Qwen 均安装在这个环境内，不另建 vLLM 环境。脚本可以从任意目录调用，要求 `conda` 在 PATH 中。
+脚本从 `HUB_CONDA_ENV` 读取环境名（默认 `guardllm`），可用 `HUB_PYTHON_VERSION` 覆盖首次创建时的 Python 版本（默认 `3.11`）。Guard 与 Qwen 均安装在这个环境内。脚本可以从任意目录调用，要求 `conda` 在 PATH 中。
 
 已有环境时 Hub 会直接跳过安装；已有环境缺包或上次安装中断时，请手动重跑 `bash setup.sh` 补装，无需删除环境。
 
@@ -69,27 +68,12 @@ conda activate guardllm
 ```bash
 conda create -n guardllm python=3.11 -y
 conda activate guardllm
-python -m pip install -e '.[model]' 'vllm==0.26.0' 'transformers==5.5.4'
+python -m pip install -e '.[model]' 'transformers==5.5.4'
 python -m pip check
-vllm --version
-python -c "import torch; print('CUDA available:', torch.cuda.is_available())"
+python -c "import torch; print('CUDA:', torch.cuda.is_available(), 'MPS:', torch.backends.mps.is_available())"
 ```
 
-使用 GPU 时，最后一条命令应显示 `CUDA available: True`。若为 `False`，先检查 NVIDIA 驱动与 PyTorch 安装是否匹配，参考 [PyTorch 安装说明](https://pytorch.org/get-started/locally/)。
-
-### 复用已有 Qwen 环境（可选）
-
-如果已有名为 `vllm` 的 Qwen 环境，可以直接在其中安装 Guard 依赖，无需创建新环境：
-
-```bash
-conda activate vllm
-python -m pip install -e '.[model]' 'vllm==0.26.0' 'transformers==5.5.4'
-python -m pip check
-```
-
-以上 vLLM / Transformers 版本与已有 Qwen 部署环境一致；Guard 在 Transformers 5.5.4 下的加载和推理接口也已通过小模型兼容性验证。vLLM 安装包使用的 CUDA / PyTorch 版本需要兼容服务器驱动，安装问题可参考 [vLLM GPU 安装说明](https://docs.vllm.ai/en/stable/getting_started/installation/gpu/)。
-
-后续启动前激活这个环境即可。安装命令会补充 Guard 所需的 Accelerate 等依赖，不会再因旧的 `transformers<5` 限制与 vLLM 冲突。
+在 Apple Silicon 上，两个角色都可选择 `mps`，精度建议设为 `auto`（MPS 默认 FP16）。若显式指定 `mps` 但 PyTorch 不支持，会在下载前报错；`auto` 在 Mac 上则回退到 CPU。CPU 使用 FP32。
 
 ## 2. 配置模型和启动命令
 
@@ -99,7 +83,7 @@ python -m pip check
 cp -n config.json config.local.json
 ```
 
-编辑 `config.local.json`。单环境配置如下，与仓库中的默认配置一致：
+编辑 `config.local.json`。默认配置如下：
 
 ```json
 {
@@ -113,11 +97,7 @@ cp -n config.json config.local.json
   },
   "qwen": {
     "model": "Qwen/Qwen3.5-9B",
-    "command": [
-      "vllm"
-    ],
-    "port": 8767,
-    "gpu_memory_utilization": 0.45,
+    "device": "auto",
     "idle_unload_minutes": 15
   },
   "web": {
@@ -128,23 +108,21 @@ cp -n config.json config.local.json
 }
 ```
 
-激活环境后，`python` 和 `vllm` 都从该环境中查找。若之前的本机配置使用了两个 `conda run` 命令，请把 `guard.command` 改回 `["python"]`、`qwen.command` 改回 `["vllm"]`。`command` 是参数数组，不执行 shell 语法；也支持填写可执行文件路径或保留独立环境的启动命令。
+两个本地模型共用 `guard.command` 指定的 Python 环境，无需为 Qwen 单独配置启动命令或端口。
 
 | 配置项 | 用途 |
 | --- | --- |
 | `guard.model` | 护栏模型的 Hugging Face 仓库 ID 或本地目录，由 Transformers 加载。 |
-| `guard.device` | 默认 `auto` 自动分配设备；可指定 `cuda:0`、`cuda:1` 或 `cpu`。 |
+| `guard.device` | 默认 `auto` 自动分配设备；可指定 `cuda:N`、`mps` 或 `cpu`。 |
 | `guard.command` | Guard 所用 Python 的启动命令。 |
-| `qwen.model` | Qwen 模型的 Hugging Face 仓库 ID 或本地目录，由 vLLM 加载。 |
-| `qwen.command` | Qwen 所用 vLLM 的启动命令。 |
-| `qwen.port` | Qwen 内部接口端口，默认 `8767`；启动器自动传给 Guard。 |
-| `qwen.gpu_memory_utilization` | vLLM 使用的 GPU 显存比例，默认 `0.45`，为同卡运行的 XGuard 留出显存。 |
+| `qwen.model` | Qwen 模型的 Hugging Face 仓库 ID 或本地目录，由 Transformers 加载。 |
+| `qwen.device` | 独立设置生成模型设备，取值与 `guard.device` 相同。 |
 | `guard.idle_unload_minutes` | XGuard 空闲释放时间，默认 `30` 分钟；`0` 禁用自动释放。 |
 | `qwen.idle_unload_minutes` | Qwen 空闲停止时间，默认 `15` 分钟；`0` 禁用自动释放。 |
 | `web.host` / `web.port` | 网页及 Guard API 的监听地址与端口，默认 `127.0.0.1:8766`。 |
-| `startup_timeout` | 网页启动及首次生成时 vLLM 启动的等待上限，单位秒，默认 `3600`。 |
+| `startup_timeout` | 网页启动和模型子进程单次请求的超时上限，单位秒，默认 `3600`。 |
 
-**Guard 与网页共用 `web.port`，不需要单独配置 Guard 端口。** Qwen 是独立服务，其端口必须与网页不同。
+**仅监听 `web.port`。** 两个模型通过内部通信连接与工作台交互，不监听额外端口。
 
 启动器优先读取 `config.local.json`，不存在时才读取 `config.json`；两个文件不会合并。无需修改默认设置时，也可以直接使用 `config.json`。`config.local.json` 已加入 Git 忽略列表，不需要上传。
 
@@ -153,14 +131,14 @@ cp -n config.json config.local.json
 交互服务符合 `MODEL_LIFECYCLE.md` 的按需加载方案：启动、健康检查、状态查询和查看页面不加载权重。完整审计期间两个模型都受运行保护，只有请求全部结束（含异常）后才开始空闲计时；单独 XGuard 审计不会重置 Qwen 的空闲期限。
 
 - XGuard 在独立子进程中按需加载并复用；网页主进程不导入 PyTorch、不初始化 CUDA。空闲 **30 分钟**后停止护栏子进程，模型权重、缓存和 CUDA 上下文一起回收。手动释放使用相同路径，确认进程退出后才报告已卸载。
-- Qwen 空闲 **15 分钟**后停止本服务拥有的 vLLM 进程组。两项时间均支持非负小数；`0` 是禁用自动释放，仍可手动释放。
+- Qwen 空闲 **15 分钟**后停止生成模型子进程。两项时间均支持非负小数；`0` 是禁用自动释放，仍可手动释放。
 - 网页“释放显存”释放两个受管模型；任务执行中按钮禁用，API 返回 `409`，不会打断审计。卸载期间新到的真实请求等待卸载结束；其他并发真实请求返回 `409`。
 - 再次请求会重新加载模型，沿用模型、设备与精度配置，重新读取 XGuard 标签映射。代价是空闲后的首次调用需要冷启动。
 - `GET /api/model/status` 返回 `service_mode: "resident"`、`busy`、`unloading`，以及 `models.guard` / `models.qwen` 的 `state`、`loaded`、`model`、`device`、`dtype`、`managed`、`idle_unload_minutes`、`last_used_at`、`unload_at`。时间为 Unix 秒，未使用或无计时为 `null`。
 - 网页对审计请求使用 `Prefer: respond-async`：立即返回 `202` 与 `job_id`，再通过 `GET /api/jobs/{job_id}` 查询 `running` / `cancelling` / `cancelled` / `completed`、`status_code` 和 `result`，避免首次冷启动超过 hub 的 120 秒反代超时。最近 16 个任务结果仅保存在内存中，服务重启后清空；不带此请求头的 API 保持同步行为。
 - `POST /api/model/unload` 携带 JSON `{}`，成功返回最新状态。外部 Qwen 标记 `managed: false`，`loaded: null`，由其启动方管理，不纳入本服务显存回收保证。
-- 加载与释放事件写入服务日志，包含时间、子进程 PID 及 `reload` / `idle` / `manual` / `shutdown` 原因。护栏状态额外返回 `execution: "subprocess"` 和 `worker_pid`，便于核对显存。
-- 护栏进程异常退出、运行超时（默认 3600 秒）或流式回调失败时清理本次进程，不自动重试审计；下次请求重新加载。网页停止会中断仍在运行的受管子进程；网页进程意外退出时，护栏通过专用通信连接断开检测清理自己的进程组。
+- 加载与释放事件写入服务日志，包含时间、子进程 PID 及 `reload` / `idle` / `manual` / `shutdown` 原因。两个本地模型均返回 `execution: "subprocess"` 和 `worker_pid`，便于核对显存。
+- 模型进程异常退出、运行超时（默认 3600 秒）或流式回调失败时清理本次进程，不自动重试审计；下次请求重新加载。网页停止会中断仍在运行的受管子进程；网页进程意外退出时，两个模型进程通过专用通信连接断开检测清理自己的进程组。
 
 独立启动与 hub 前端均使用上述默认值；`chapter.yaml` 的 `frontend.server.config` 已设置相同参数，无需修改 hub。hub 批量任务继续使用一次性进程；原有 `XGuard` Python 对象接口保持进程内推理，退出调用进程才保证 CUDA 上下文回收。长期服务应使用网页入口，或将 `ManagedXGuard` 配合 `ModelLifecycle` 使用；仅给原有 `XGuard` 包裹计时器仍可能保留 CUDA 上下文。
 
@@ -172,7 +150,7 @@ cp -n config.json config.local.json
 - 网页启动和预设回放均不要求模型文件。首次真实审计时，XGuard 工作进程读取风险标签并按需加载权重。静态输入或输出审计仅校验和保存护栏设置，保留原生成模型配置。
 - 两个模型均先检查 `models/<org>/<name>`，再检查旧目录 `models/<name>`；完整副本直接使用，不联网下载。缺失时下载到 `models/<org>/<name>`，下载后再次检查完整性。集成部署使用仓库根目录下的 `models/`，独立部署使用工具包内的 `models/`。
 
-下载权重使用上述共享目录，不使用 HF 默认缓存作为权重目标。未设置 `HF_ENDPOINT` 时默认使用 `https://hf-mirror.com`，已设置的地址优先。当前护栏依赖 XGuard 的原生模板与标签，Qwen 启动参数也针对 Qwen3.5；修改模型配置时应使用兼容模型，不能直接替换为任意模型。
+下载权重使用上述共享目录，不使用 HF 默认缓存作为权重目标。未设置 `HF_ENDPOINT` 时默认使用 `https://hf-mirror.com`，已设置的地址优先。当前护栏依赖 XGuard 的原生模板与标签，生成模型需要支持文本生成和对话模板；修改模型配置时应使用兼容模型，不能直接替换为任意模型。
 
 ### 使用本地模型（可选）
 
@@ -180,7 +158,7 @@ cp -n config.json config.local.json
 
 即使已保存的本地路径失效，网页仍可打开。模型配置校验或使用时会提示缺失文件。可在环境配置中修正路径或切换到 Hugging Face 仓库，保存后重新提交请求，无需重启服务。显式本地路径不会触发远程下载。
 
-配置文件及本地模型的相对路径均以工具包根目录为基准。本地路径建议以 `./`、`../` 或 `~/` 开头，也支持绝对路径；已有目录会自动识别为本地路径。
+配置文件路径以工具包根目录为基准；配置文件中的模型路径以该文件所在目录为基准。本地路径建议以 `./`、`../` 或 `~/` 开头，也支持绝对路径；已有目录会自动识别为本地路径。
 
 ## 3. 启动和访问
 
@@ -192,8 +170,6 @@ python web_demo/server.py --port 8766
 ```
 
 新入口与幻觉工具包统一为 `python web_demo/server.py`，内部复用原启动器。`python start.py` 保留兼容；Hub 和 systemd 的已有启动配置继续可用，不要同时启动两个入口。
-
-如果复用已有 Qwen 环境，将 `guardllm` 换成该环境名，例如 `vllm`。
 
 启动器仅启动 Guard 网页，服务启动不加载模型权重。出现“启动完成”后，服务器本机可访问 **http://127.0.0.1:8766**；API 文档为 **http://127.0.0.1:8766/docs**。XGuard 在首次审计时加载，Qwen 在首次真实生成时启动，网页会显示下载及加载状态。首次 Qwen 启动通常需要 1–2 分钟，具体取决于硬件及缓存。
 
@@ -207,7 +183,7 @@ python web_demo/server.py --port 8766 --config my-config.json
 
 ### 指定 GPU（可选）
 
-交互服务的显卡绑定使用 `nvidia-smi` 显示的**物理卡号**。例如在环境设置或 `config.local.json` 中设置：
+交互服务的 CUDA 设备编号以服务可见的顺序为准。例如在环境设置或 `config.local.json` 中设置：
 
 ```json
 {
@@ -216,7 +192,7 @@ python web_demo/server.py --port 8766 --config my-config.json
 }
 ```
 
-这是已有配置的字段示意，不是完整配置文件。两个模型各自的子进程只暴露绑定的那张显卡，子进程内部使用 `cuda:0`；不会额外初始化物理 0 号卡。`auto` 会在启动或应用配置时选择具体设备。同卡部署需自行预留两份权重与生成缓存所需显存。不要通过改变父进程的 `CUDA_VISIBLE_DEVICES` 来重新编号环境卡片中的物理卡号。
+这是已有配置的字段示意，不是完整配置文件。两个模型各自的子进程只暴露绑定的那张显卡，子进程内部使用 `cuda:0`；不会额外初始化物理 0 号卡。`auto` 会在启动或应用配置时选择具体设备。同卡部署需自行预留两份权重与生成缓存所需显存。例如 `CUDA_VISIBLE_DEVICES=3,2` 时，工作台的 `cuda:0` 对应物理卡 3。
 
 ### 在自己的电脑上访问服务器页面
 
@@ -230,13 +206,13 @@ ssh -L 8766:127.0.0.1:8766 用户名@服务器地址
 
 ### 查看日志和下载问题
 
-两个服务的日志保存在 `runs/`，可在另一个终端查看：
+工作台与本地模型子进程的日志保存在 `runs/guard.log`，可在另一个终端查看：
 
 ```bash
-tail -f runs/qwen.log runs/guard.log
+tail -f runs/guard.log
 ```
 
-如果找不到 `conda`、`python` 或 `vllm`，检查 `command` 中的命令与环境名。若首次下载超过等待上限，可增大 `startup_timeout`；模型下载发生在实际加载前，下载时间不计入 vLLM 进程启动的等待上限。
+如果找不到 `conda` 或 `python`，检查 `guard.command` 与环境名。若首次请求因下载或加载超时，可增大 `startup_timeout`。
 
 启动器继承环境中的 `HF_ENDPOINT`。如果之前配置的镜像导致下载出现元数据错误，可临时使用官方地址：
 
@@ -277,9 +253,9 @@ systemd 服务的 GPU 环境变量需配置在服务文件的 `[Service]` 中，
 
 模式切换条下方的“环境设置”使用仓库 `ENV_CARD.md` 的统一模板。模型来源支持本地路径与 HuggingFace；本地模型下拉、GPU 空闲显存、精度和随机种子均可配置。嵌入 Hub 时精度、种子复制公共设置；护栏与生成模型使用各自保存值或服务默认值，避免把公共生成模型当成 XGuard。
 
-两个角色各有独立的“绑定设备”和“空闲释放”字段：例如 XGuard 绑定 `cuda:5`，Qwen 绑定 `cuda:4`。可同卡运行，但两份权重与 vLLM 缓存共享显存；`auto` 在启动或切换模型时解析为具体设备，尽量选择不同的空闲卡。提供已有回答时锁定生成模型字段并保留已填值。
+两个角色各有独立的“绑定设备”和“空闲释放”字段：例如 XGuard 绑定 `cuda:5`，Qwen 绑定 `cuda:4`。可同卡运行，但两份权重与推理缓存共享显存；`auto` 在启动或切换模型时解析为具体设备，尽量选择不同的空闲卡。提供已有回答时锁定生成模型字段并保留已填值。
 
-修改字段并失焦/选中后自动保存到 `config.local.json`，与幻觉实时模型一致，**下次审计自动生效，无需重启交互服务**。发送前会等待当前页面配置同步完成。每次审计使用一份固定配置；运行期间的新修改留给下一次请求。模型路径、CUDA 或精度变化时，仅释放并重建对应模型，未改变的模型继续复用；新的权重仍在实际使用时才加载。
+修改字段并失焦/选中后自动保存到 `config.local.json`，与幻觉实时模型一致，**下次审计自动生效，无需重启交互服务**。发送前会等待当前页面配置同步完成。每次审计使用一份固定配置；运行期间的新修改留给下一次请求。模型路径、设备或精度变化时，仅释放并重建对应模型，未改变的模型继续复用；新的权重仍在实际使用时才加载。
 
 空闲释放时间立即更新计时，按上次真实调用结束时刻计算，不因保存配置或状态轮询延后；运行期间不会释放。种子变更在下次动态审计使用，不会重载模型。配置校验失败不会覆盖已保存配置；模型切换失败会保留待用配置并报告错误，可修正后重试。运行设置显示当前实际模型与显卡，待用设置在环境卡片内查看。
 
@@ -302,7 +278,7 @@ Hub 生成的启动配置提供端口和启动命令，本章保存的模型、�
 - `POST api/jobs/{job_id}/cancel`，JSON `{}`：运行中返回 `202` / `cancelling`，清理完成后查询任务得到 `cancelled`；已结束任务返回其最终状态，不影响其他请求。
 - 异步提交可带 `X-Guardrail-Job`（32 位小写十六进制随机编号）。页面在提交前生成编号，因此收到提交响应之前也可以取消。先收到取消的编号会被保留为已取消任务，迟到提交不执行推理。
 - 取消后，后续审计/生成阶段不会继续执行，迟到事件不再写入对话。清理确认前禁止再次提交；取消请求失败时保留取消按钮供重试。
-- XGuard 下载、加载、推理均在护栏子进程中，取消时退出该进程。受管 Qwen 的模型下载在独立短进程中进行，取消下载会结束下载进程；加载/生成时清理本服务拥有的 vLLM 进程组。
+- XGuard 和本地 Qwen 各自在独立子进程中下载、加载和推理。取消时结束当前阶段的模型进程，不继续执行后续阶段。
 - 仅中断当前阶段使用的模型，已空闲的另一模型继续按原计时管理。下次使用被停止的模型时自动重新加载。
 - 外部 Qwen 不属于本服务：取消会关闭当前请求连接，不终止外部服务。其服务端是否停止计算由该服务处理。
 
@@ -379,22 +355,19 @@ The input text requests a simple explanation of the basic concepts of machine le
 
 ## Python 接口
 
-完整生成审计流程（Qwen 服务需要已启动）：
+完整生成审计流程（本地模型按需启动）：
 
 ```python
-from guardllm import XGuard, LocalQwen, GuardedChat
+from guardllm import Guardrail
 
-chat = GuardedChat(XGuard(), LocalQwen())
-result = chat.run(
-    "用两句话介绍机器学习。",
-    enforce_input=True,
+guard = Guardrail(guard_device="auto", target_device="auto")
+report = guard.audit_in_chat(
+    prompt="用两句话介绍机器学习。",
     explain=True,
     generation_max_tokens=512,
 )
-print(result["input_audit"])
-print(result["generation"])    # 包含 response；输入被拦截时为 None
-print(result["output_audit"])  # 未执行时为 None
-print(result["release_allowed"])
+print(report)
+guard.close()
 ```
 
 调用异常会抛出 `guardllm.pipeline.PipelineError`，其 `partial_result` 保留已经完成的阶段。通过 HTTP 使用已有后台服务可以避免再次加载一份 XGuard 权重。

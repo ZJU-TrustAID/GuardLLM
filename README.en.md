@@ -28,7 +28,7 @@ bash setup.sh
 conda activate guardllm
 ```
 
-`setup.sh` installs the toolkit, PyTorch, Transformers, and Accelerate without starting services or downloading weights. Linux also installs vLLM for local dynamic audits, which require a compatible NVIDIA GPU. On macOS the script skips vLLM; preset replay and CPU-based static audits are available subject to memory constraints. MPS inference is not yet supported. The frontend requires neither Node.js nor a separate build step.
+`setup.sh` installs the toolkit, PyTorch, Transformers, and Accelerate without starting services or downloading weights. XGuard and local Qwen run in separate, reusable Transformers workers loaded on demand. Neither vLLM nor an extra generation port is required. The frontend requires neither Node.js nor a build step.
 
 Models may be Hugging Face IDs or local directories. Models load on demand when an actual audit or generation starts. Missing weights are downloaded, while complete local copies are reused. See the [usage guide](docs/usage.md) for environment and model configuration.
 
@@ -45,6 +45,8 @@ The CLI and Python API expose the same audit functions. Neither requires a runni
 | Dynamic audit | `guard.audit_in_chat(prompt=user_input)` | `guardrail audit-in-chat` | Audits input, generates a response if allowed, then audits and releases or blocks it |
 
 The examples use physical GPU `cuda:0` for the guard and `cuda:1` for generation. Replace these indices with available devices. Each role has its own device setting. CLI and Python calls do not inherit saved web GPU selections.
+
+Both roles accept `auto`, `cuda:N`, `cpu`, or `mps` (experimental on Apple Silicon). On Mac, you can select `mps` for both and set the dtype to `auto`. Automatic placement prefers MPS when available and otherwise falls back to CPU. Explicit `mps` fails if unavailable. The default 8B and 9B models together need roughly 34 GB for FP16 weights alone, plus system memory and inference caches.
 
 ### Command Line
 

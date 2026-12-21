@@ -22,6 +22,10 @@
   });
   const feedback = document.getElementById('env-feedback');
   const deviceStatus = document.getElementById('device-status');
+  const appleHint = document.createElement('p');
+  appleHint.id = 'guard-device-hint';
+  appleHint.className = 'guard-help';
+  appleHint.hidden = true;
   let generationAvailable = true;
   function showFeedback(message, isIssue = false) {
     feedback.textContent = message;
@@ -183,10 +187,7 @@
       return;
     }
     for (const option of deviceOptions) {
-      if (role === 'target' && option.value === 'cpu') continue;
-      const requiresCuda = role === 'target' && option.value === 'auto' && !deviceOptions.some(o => o.value.startsWith('cuda:'));
-      const label = requiresCuda ? (document.documentElement.lang.startsWith('en') ? 'auto (CUDA required)' : 'auto（需要 CUDA）') : option.label;
-      device.add(new Option(label, option.value));
+      device.add(new Option(option.label, option.value));
     }
     device.value = bindings[role].device;
     if (device.selectedIndex < 0) device.add(new Option(bindings[role].device, bindings[role].device, false, true));
@@ -206,18 +207,20 @@
       }));
       const en = document.documentElement.lang.startsWith('en');
       const auto = deviceOptions.length ? t("ui.auto.select.an.available.gpu") :
+        devices.mps ? 'auto (Apple GPU)' :
         devices.warning === 'probe_failed' ? (en ? 'auto (device detection failed)' : 'auto（设备检测失败）') :
         devices.warning ? (en ? 'auto (CPU · CUDA unavailable)' : 'auto（CPU · CUDA 不可用）') : 'auto (CPU)';
       deviceOptions.unshift({value:'auto',label:auto},{value:'cpu',label:'cpu'});
+      if (devices.mps) deviceOptions.push({value:'mps',label:t('devices.mps')});
       const notes = [];
-      if (devices.mps) notes.push(t('devices.apple'));
+      appleHint.hidden = !devices.mps;
+      appleHint.textContent = devices.mps ? t('devices.apple') : '';
       if (devices.cuda_disabled) notes.push(t('devices.disabled'));
       if (devices.warning !== 'probe_failed') {
         generationAvailable = devices.generation_available !== false;
         if (!generationAvailable) notes.push(t('devices.generation_unavailable'));
         for (const role of roles) {
-          if (!deviceOptions.some(option => option.value === bindings[role].device) ||
-              (role === 'target' && bindings[role].device === 'cpu')) {
+          if (!deviceOptions.some(option => option.value === bindings[role].device)) {
             if (refreshOnly) notes.push(t('devices.unavailable'));
             else bindings[role].device = 'auto';
           }
@@ -257,6 +260,10 @@
       block.querySelector('.guard-binding')?.remove();
       const row = document.createElement('div'); row.className = 'ec-row guard-binding';
       const device = document.createElement('select'); device.id = role + '-device';
+      if (role === 'guard') {
+        block.append(appleHint);
+        device.setAttribute('aria-describedby', appleHint.id);
+      }
       fillBinding(device, role);
       const idle = document.createElement('input'); idle.type='number'; idle.min='0'; idle.max='525600'; idle.step='any'; idle.id=role+'-idle-minutes'; idle.value=bindings[role].idle_unload_minutes;
       for (const [label, field] of [[t("ui.device.binding"),device], [t("ui.idle.timeout.minutes.0.disables"),idle]]) {
@@ -312,6 +319,9 @@
     // Preserve the shared environment card's source selection and saved drafts.
     write(storeKey, {collapsed:true, ...saved, env:{...data.config.env,...saved.env}});
     for (const role of roles) bindings[role] = {...data.config.models[role].extra, ...previous[role]};
+    if (embedded() && read('hub.common.v1').preferMps) {
+      for (const role of roles) if (!previous[role]?.device) bindings[role].device = 'mps';
+    }
     await EnvCard.init({onDevices: updateDevices,toolkit:'guardrail',mount,step:'02',syncHub:false,cardTitle:t("ui.environment.configuration"),rolesUrl:'api/env-card',roles:data.roles,
       sources:['local_path','hf'],validateUrl:'api/models/validate',onChange:async()=>{await initialized;return sync();}});
     mount.querySelector('.ec-head').after(refresh);

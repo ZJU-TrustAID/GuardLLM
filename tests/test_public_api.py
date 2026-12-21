@@ -121,6 +121,20 @@ def test_bad_request_does_not_start_worker():
         assert session._guard is None
 
 
+@pytest.mark.parametrize('key,value', [('target_port', 8767), ('gpu_memory_utilization', 0.45)])
+def test_removed_generation_options_are_rejected(tmp_path, key, value):
+    with pytest.raises(TypeError, match=key):
+        Guardrail(**{key: value})
+    parser = cli.parser()
+    with pytest.raises(SystemExit) as error:
+        parser.parse_args(['audit-in-chat', '--' + key.replace('_', '-'), str(value)])
+    assert error.value.code == 2
+    path = tmp_path / 'audit.yaml'
+    path.write_text(f'user_input: hello\n{key}: {value}\n')
+    with pytest.raises(ValueError, match='Unknown YAML fields: ' + key):
+        cli.config(parser.parse_args(['audit-in-chat', '--config', str(path)]))
+
+
 def test_cli_yaml_precedence_stdout_and_saved_json(tmp_path, capsys):
     path = tmp_path / 'audit.yaml'
     out = tmp_path / 'report.json'
@@ -148,29 +162,18 @@ def test_cli_bad_config_and_save_failure(tmp_path, capsys):
     assert 'Input: Safe' in captured.out and 'error:' in captured.err
 
 
-def test_owned_generator_construction_binds_device_and_refuses_reuse(monkeypatch):
+@pytest.mark.parametrize('device', ['cpu', 'mps', 'cuda:5'])
+def test_owned_generator_binds_device_and_reuses_worker(monkeypatch, device):
     constructed = []
-    class Process:
-        process = None
-        resolved_model = None
-        load_progress = SimpleNamespace(value=None)
-        def __init__(self, *args, **kwargs):
-            constructed.append((args, kwargs))
-        def __enter__(self):
-            self.process = SimpleNamespace(poll=lambda: None)
-        def __exit__(self, *args):
-            self.process = None
-    monkeypatch.setattr(api, 'VllmProcess', Process)
-    monkeypatch.setattr(api.LocalQwen, 'generate', lambda self, text, **kw: {'response': 'answer', 'truncated': False})
-    with Guardrail(guard_device='cuda:4', target_device='cuda:5') as session:
-        report = session.audit_in_chat('question')
-        assert report['release_allowed']
-        assert constructed[0][1]['device'] == 'cuda:5'
-        assert constructed[0][1]['reuse_existing'] is False
-        process = session._generator.process
+    class Target(Generator):
+        def __init__(self, model, **kwargs):
+            constructed.append((model, kwargs['device']))
+    monkeypatch.setattr(api, 'ManagedQwen', Target)
+    with Guardrail(guard_device='cuda:4', target_device=device) as session:
+        assert session.audit_in_chat('question')['release_allowed']
         session.audit_in_chat('question two')
-        assert len(constructed) == 1
-    assert process.process is None
+        assert constructed == [(api.DEFAULT_TARGET_MODEL, device)]
+    assert session._generator.closed
 
 
 def test_external_generator_is_not_stopped(monkeypatch):

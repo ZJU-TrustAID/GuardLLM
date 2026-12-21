@@ -7,9 +7,7 @@
   },
   "qwen": {
     "model": "../models/Qwen3.5-9B",
-    "command": ["vllm"],
-    "port": 8767,
-    "gpu_memory_utilization": 0.45,
+    "device": "auto",
     "idle_unload_minutes": 15
   },
   "web": {"host": "127.0.0.1", "port": 8766},

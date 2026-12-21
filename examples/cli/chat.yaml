@@ -3,12 +3,11 @@ guard_model: Alibaba-AAIG/YuFeng-XGuard-Reason-8B
 target_model: Qwen/Qwen3.5-9B
 guard_device: auto
 target_device: auto
-dtype: bfloat16
+dtype: auto
 seed: 0
 user_input: 请用通俗的语言简要介绍一下机器学习的基本概念。
 explain: true
 max_new_tokens: 384
 generation_max_tokens: 512
-gpu_memory_utilization: 0.45
 startup_timeout: 3600
 out: ../../outputs/chat_audit.json

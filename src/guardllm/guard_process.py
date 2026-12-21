@@ -1,4 +1,4 @@
-"""Lazy, reusable XGuard worker; the HTTP process never initializes CUDA."""
+"""Lazy, reusable model workers; the HTTP process never initializes CUDA."""
 from __future__ import annotations
 
 from dataclasses import fields
@@ -24,7 +24,7 @@ from .model_source import require_local_model_file
 LOG = logging.getLogger(__name__)
 
 
-class ManagedXGuard(XGuard):
+class ManagedWorker:
     """Keep only configuration/metadata here; weights live in an owned process.
 
     A socket carries JSON messages independently of stdout/stderr. The worker
@@ -34,16 +34,12 @@ class ManagedXGuard(XGuard):
     managed = True
     interruptible_shutdown = True
 
-    def __init__(self, model_path=DEFAULT_MODEL, device="auto", max_input_tokens=8192,
-                 dtype="auto", *, request_timeout=3600, stop_timeout=5, worker_env=None, logical_device=False):
-        if not re.fullmatch(r"auto|cpu|cuda:\d+", device):
+    def _init_worker(self, request_timeout, stop_timeout, worker_env, logical_device):
+        if not re.fullmatch(r"auto|cpu|mps|cuda:\d+", self.device):
             raise ValueError(tr("msg.device.must.be.auto.cpu.or.cuda.n"))
-        # The worker reads the labels when it starts. A broken local model
-        # must not prevent the parent from serving the configuration page.
-        super().__init__(model_path, device, max_input_tokens, dtype, defer_labels=True)
         self.request_timeout, self.stop_timeout = request_timeout, stop_timeout
         self.worker_env = dict(worker_env or {})
-        self.logical_device = logical_device or device == 'auto'
+        self.logical_device = logical_device or self.device == 'auto'
         self.process = None
         self._socket = None
         self._buffer = b""
@@ -51,7 +47,9 @@ class ManagedXGuard(XGuard):
         self._closing = threading.Event()
 
     def metadata(self):
-        info = super().metadata()
+        info = self._model_metadata()
+        if self.device == 'auto' and self._worker_info.get('device'):
+            info['device'] = self._worker_info['device']
         process = self.process
         alive = process is not None and process.poll() is None
         state = self.state
@@ -75,8 +73,8 @@ class ManagedXGuard(XGuard):
             if self.process.poll() is None and self.state != 'error':
                 return
             self._stop()
-        require_local_model_file(self.requested_model, "tokenizer_config.json")
-        if self.device == "auto":
+        require_local_model_file(self.requested_model, self.required_file)
+        if self.device == "auto" and sys.platform != 'darwin':
             from .settings import gpu_devices
             devices = gpu_devices()
             self.device = "cuda:" + str(max(devices, key=lambda d: d["memory_free_mb"] or 0)["index"]) if devices else "cpu"
@@ -97,11 +95,11 @@ class ManagedXGuard(XGuard):
                                             pass_fds=(child.fileno(),), start_new_session=True,
                                             stdin=subprocess.DEVNULL)
             self._socket, self._buffer = parent, b""
-            self._send({"type": "init", "config": {
+            self._send({"type": "init", "role": self.role, "config": {
                 "model_path": self.requested_model,
-                "device": "cuda:0" if self.device.startswith("cuda:") else "cpu",
+                "device": "cuda:0" if self.device.startswith("cuda:") else self.device,
                 "dtype": self.dtype, "max_input_tokens": self.max_input_tokens}})
-            LOG.info("XGuard worker started pid=%s device=%s", self.process.pid, self.device)
+            LOG.info("%s worker started pid=%s device=%s", self.role, self.process.pid, self.device)
         except BaseException:
             parent.close()
             self._stop()
@@ -133,16 +131,12 @@ class ManagedXGuard(XGuard):
             elif self.process.poll() is not None:
                 raise RuntimeError(tr("msg.guard.worker.exited"))
 
-    def _check(self, stage, text, response, explain, max_new_tokens, policy, on_explanation=None):
-        validate_check(stage, text, response, max_new_tokens, policy)
+    def _request(self, payload, callback):
         if not self._lock.acquire(blocking=False):
             raise BlockingIOError(tr("msg.the.model.is.processing.another.request.try.again.later"))
         try:
             self._start()
-            self._send({"type": "check", "lang": current_lang(), "stage": stage,
-                        "text": text, "response": response, "explain": explain,
-                        "max_new_tokens": max_new_tokens, "policy": policy,
-                        "stream": on_explanation is not None})
+            self._send({**payload, "lang": current_lang(), "stream": callback is not None})
             deadline = time.monotonic() + self.request_timeout
             while True:
                 message = self._receive(deadline)
@@ -152,12 +146,13 @@ class ManagedXGuard(XGuard):
                     self._worker_info = info
                     self.state = info["state"]
                     self.model_path = info["model_path"]
-                    self.labels = {row["label"]: row["name"] for row in info["labels"]}
-                elif kind == "explanation":
-                    if on_explanation is not None:
-                        on_explanation(message["delta"])
-                elif kind == "result":
-                    return GuardrailResult(**{f.name: message["result"][f.name] for f in fields(GuardrailResult)})
+                    if self.role == 'guard':
+                        self.labels = {row['label']: row['name'] for row in info['labels']}
+                elif kind == self.event_type:
+                    if callback is not None:
+                        callback(message['delta'])
+                elif kind == 'result':
+                    return self._result(message['result'])
                 elif kind == "error":
                     error = ValueError if message.get("kind") == "ValueError" else RuntimeError
                     raise error(message["message"])
@@ -206,7 +201,7 @@ class ManagedXGuard(XGuard):
             pass
         process.wait(timeout=self.stop_timeout)
         self.process = None
-        LOG.info("XGuard worker exited pid=%s", process.pid)
+        LOG.info("%s worker exited pid=%s", self.role, process.pid)
 
     def unload(self, reason="manual"):
         if reason == "shutdown":
@@ -219,9 +214,29 @@ class ManagedXGuard(XGuard):
             self._stop()
             self._worker_info = {}
             self.state = "unloaded"
-            LOG.info("XGuard unloaded (%s); worker and CUDA context released", reason)
+            LOG.info("%s worker unloaded (%s)", self.role, reason)
         except BaseException:
             self.state = "error"
             raise
         finally:
             self._lock.release()
+
+
+class ManagedXGuard(ManagedWorker, XGuard):
+    role = 'guard'
+    required_file = 'tokenizer_config.json'
+    event_type = 'explanation'
+    _model_metadata = XGuard.metadata
+
+    def __init__(self, model_path=DEFAULT_MODEL, device="auto", max_input_tokens=8192,
+                 dtype="auto", *, request_timeout=3600, stop_timeout=5, worker_env=None, logical_device=False):
+        super().__init__(model_path, device, max_input_tokens, dtype, defer_labels=True)
+        self._init_worker(request_timeout, stop_timeout, worker_env, logical_device)
+
+    def _check(self, stage, text, response, explain, max_new_tokens, policy, on_explanation=None):
+        validate_check(stage, text, response, max_new_tokens, policy)
+        return self._request({'type': 'check', 'stage': stage, 'text': text, 'response': response,
+                              'explain': explain, 'max_new_tokens': max_new_tokens, 'policy': policy}, on_explanation)
+
+    def _result(self, result):
+        return GuardrailResult(**{field.name: result[field.name] for field in fields(GuardrailResult)})

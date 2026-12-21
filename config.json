@@ -9,11 +9,7 @@
   },
   "qwen": {
     "model": "Qwen/Qwen3.5-9B",
-    "command": [
-      "vllm"
-    ],
-    "port": 8767,
-    "gpu_memory_utilization": 0.45,
+    "device": "auto",
     "idle_unload_minutes": 15
   },
   "web": {

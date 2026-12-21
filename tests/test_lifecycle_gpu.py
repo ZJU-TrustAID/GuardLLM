@@ -26,10 +26,11 @@ def test_real_models_release_idle_manual_and_reload(tmp_path):
     python = Path(os.environ.get("GUARDRAIL_GPU_PYTHON", sys.executable))
     gpu = int(os.environ.get("GUARDRAIL_GPU_INDEX", "0"))
     model_root = Path(os.environ.get("GUARDRAIL_GPU_MODELS", str(ROOT.parent / "models")))
-    if not (python.parent / "vllm").exists():
-        pytest.skip("vLLM executable is unavailable")
-    if not (model_root / "YuFeng-XGuard-Reason-8B" / "config.json").exists():
-        pytest.skip("local XGuard weights are unavailable")
+    from guardllm.model_source import resolve_local_model
+    guard_path = resolve_local_model(str(model_root / 'YuFeng-XGuard-Reason-8B'))
+    target_path = resolve_local_model(str(model_root / 'Qwen3.5-9B'))
+    if not all((path / 'config.json').exists() for path in (guard_path, target_path)):
+        pytest.skip('Local model weights are unavailable')
     def memory():
         return int(subprocess.check_output([
             "nvidia-smi", f"--id={gpu}", "--query-gpu=memory.used", "--format=csv,noheader,nounits"
@@ -37,14 +38,12 @@ def test_real_models_release_idle_manual_and_reload(tmp_path):
     baseline = memory()
     if baseline > 1024:
         pytest.skip(f"GPU {gpu} is busy ({baseline} MiB)")
-    with socket.create_server(("127.0.0.1", 0)) as a, socket.create_server(("127.0.0.1", 0)) as b:
-        web_port, qwen_port = a.getsockname()[1], b.getsockname()[1]
+    with socket.create_server(('127.0.0.1', 0)) as web_socket:
+        web_port = web_socket.getsockname()[1]
     config = {
-        "guard": {"model": str(model_root / "YuFeng-XGuard-Reason-8B"), "device": f"cuda:{gpu}",
+        "guard": {"model": str(guard_path), "device": "cuda:0",
                   "command": [str(python)], "idle_unload_minutes": 0.1},
-        "qwen": {"model": str(model_root / "Qwen3.5-9B"), "device": f"cuda:{gpu}",
-                 "command": [str(python.parent / "vllm")], "port": qwen_port,
-                 "gpu_memory_utilization": 0.45, "idle_unload_minutes": 0.05},
+        "qwen": {"model": str(target_path), "device": "cuda:0", "idle_unload_minutes": 0.05},
         "web": {"host": "127.0.0.1", "port": web_port}, "startup_timeout": 240,
     }
     config_path = tmp_path / "config.json"
@@ -62,7 +61,9 @@ def test_real_models_release_idle_manual_and_reload(tmp_path):
     def status():
         return request("/api/model/status", timeout=3)[1]
     env = os.environ.copy()
-    env.pop("CUDA_VISIBLE_DEVICES", None)
+    env['CUDA_VISIBLE_DEVICES'] = subprocess.check_output([
+        'nvidia-smi', f'--id={gpu}', '--query-gpu=uuid', '--format=csv,noheader'
+    ], text=True).strip()
     env["HF_HUB_OFFLINE"] = "1"
     env["PATH"] = str(python.parent) + os.pathsep + env.get("PATH", "")
     log = (tmp_path / "launcher.log").open("w")
@@ -112,6 +113,11 @@ def test_real_models_release_idle_manual_and_reload(tmp_path):
             code, result = chat.result(timeout=360)
         assert code == 200 and result["generation"], result
         report["both_loaded_mib"] = memory()
+        resident = {role: info['worker_pid'] for role, info in status()['models'].items()}
+        assert all(resident.values()) and len(set(resident.values())) == 2
+        code, repeated = request('/api/chat', chat_payload)
+        assert code == 200 and repeated['generation']['response'] == result['generation']['response']
+        assert resident == {role: info['worker_pid'] for role, info in status()['models'].items()}
         deadline = time.monotonic() + 30
         while any(m["loaded"] or m["state"] == "unloading" for m in status()["models"].values()):
             assert time.monotonic() < deadline, "idle unload timed out"

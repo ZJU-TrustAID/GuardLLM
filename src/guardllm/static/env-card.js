@@ -175,7 +175,7 @@
     var hubCommon = embedded ? readJSON(HUB_COMMON_KEY) : null;
     if (hubCommon) {
       // 复制语义：嵌入时 hub 公共参数优先（设备/精度/seed + 主模型），一次性填入。
-      st.env.device = hubCommon.device || st.env.device;
+      st.env.device = hubCommon.preferMps ? 'mps' : hubCommon.device || st.env.device;
       st.env.dtype = hubCommon.dtype || st.env.dtype;
       st.env.seed = hubCommon.seed !== undefined && hubCommon.seed !== null ? hubCommon.seed : st.env.seed;
     }
@@ -234,11 +234,12 @@
     var info = cfg.devices || { gpus: [], warning: "probe_failed" };
     var gpus = info.gpus;
     var en = document.documentElement.lang.toLowerCase().indexOf("en") === 0;
-    var label = gpus.length ? tr("envcard.device.auto") : "auto (CPU)";
+    var label = gpus.length ? tr("envcard.device.auto") : info.mps ? "auto (Apple GPU)" : "auto (CPU)";
     if (info.warning === "probe_failed") label = en ? "auto (device detection failed)" : "auto（设备检测失败）";
     if (info.warning === "cuda_unavailable") label += en ? " · CUDA unavailable" : " · CUDA 不可用";
     select.appendChild(h("option", { value: "auto", text: label }));
     select.appendChild(h("option", { value: "cpu", text: "cpu" }));
+    if (info.mps) select.appendChild(h("option", { value: "mps", text: tr("devices.mps") }));
     gpus.forEach(function (gpu) {
       var free = gpu.memory_free_mb == null ? "—" : (gpu.memory_free_mb / 1024).toFixed(1);
       var total = gpu.memory_total_mb == null ? "—" : (gpu.memory_total_mb / 1024).toFixed(1);

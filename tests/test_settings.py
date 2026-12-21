@@ -5,7 +5,7 @@ from pathlib import Path
 import pytest
 
 from guardllm.settings import EnvironmentSettings, load_card_overrides, resolve_devices, snapshot, validate_entry
-from guardllm.launcher import build_commands, qwen_env
+from guardllm.launcher import build_command
 from test_server import running_server, send, urlopen
 
 
@@ -19,8 +19,7 @@ def config(tmp_path):
         (model / 'model.safetensors').write_bytes(b'weights')
         (model / 'tokenizer_config.json').write_text(json.dumps({'id2risk': {'sec': 'Safe'}}))
     return {'guard': {'model': str(tmp_path/'guard'), 'device':'cuda:4','dtype':'bfloat16','command':['python'],'idle_unload_minutes':30},
-            'qwen': {'model':str(tmp_path/'target'),'device':'cuda:5','dtype':'bfloat16','command':['vllm'],
-                     'port':8767,'gpu_memory_utilization':0.45,'idle_unload_minutes':15},
+            'qwen': {'model':str(tmp_path/'target'),'device':'cuda:5','dtype':'bfloat16','idle_unload_minutes':15},
             'web': {'host':'127.0.0.1','port':8782}, 'startup_timeout':3600,'seed':0}
 
 
@@ -63,13 +62,13 @@ def test_hub_restart_uses_saved_devices_but_keeps_launch_ports_and_commands(tmp_
     merged=load_card_overrides(hub,tmp_path)
     assert merged['guard']['device']=='cuda:5' and merged['qwen']['device']=='cuda:4'
     assert merged['web']['port']==9876 and merged['guard']['command']==['/custom/python']
-    qwen,guard=build_commands(merged,tmp_path)
+    guard=build_command(merged,tmp_path)
     assert guard[guard.index('--device')+1]=='cuda:5'
-    assert qwen_env(merged,{})['CUDA_VISIBLE_DEVICES']=='4'
+    assert guard[guard.index('--qwen-device')+1]=='cuda:4'
     assert not EnvironmentSettings(tmp_path,merged).describe()['restart_required']
 
 
-@pytest.mark.parametrize('field,value',[('device','cuda:4,5'),('device','cpu'),('idle_unload_minutes',-1),('idle_unload_minutes',float('nan'))])
+@pytest.mark.parametrize('field,value',[('device','cuda:4,5'),('device','mps:4'),('idle_unload_minutes',-1),('idle_unload_minutes',float('nan'))])
 def test_invalid_target_settings_leave_existing_file_intact(tmp_path,config,field,value):
     settings=EnvironmentSettings(tmp_path,config); state=snapshot(config); settings.save(state)
     original=(tmp_path/'config.local.json').read_bytes()
@@ -107,6 +106,20 @@ def test_auto_resolution_is_lightweight_and_prefers_distinct_cards(monkeypatch):
     assert resolve_devices(config)['guard']['device']=='cuda:5'
 
 
+def test_explicit_launcher_devices_are_not_overridden_twice(tmp_path, config):
+    EnvironmentSettings(tmp_path, config).save(snapshot(config))
+    config['guard']['device'] = config['qwen']['device'] = 'mps'
+    settings = EnvironmentSettings(tmp_path, config, load_saved=False)
+    assert not settings.describe()['pending']
+    assert settings.saved['guard']['device'] == settings.saved['qwen']['device'] == 'mps'
+
+
+def test_auto_without_cuda_can_use_both_cpu_workers(monkeypatch):
+    monkeypatch.setattr('guardllm.settings.sys.platform', 'linux')
+    monkeypatch.setattr('guardllm.settings.gpu_devices', lambda: [])
+    assert resolve_devices({'guard': {}, 'qwen': {}}) == {'guard': {'device': 'cpu'}, 'qwen': {'device': 'cpu'}}
+
+
 def test_template_is_copied_without_style_changes():
     toolkit=Path(__file__).resolve().parents[1]
     reference=toolkit.parent/'HalluLLM/web_demo/static/env-card.js'
@@ -116,30 +129,30 @@ def test_template_is_copied_without_style_changes():
     assert (toolkit/'src/guardllm/static/env-card.js').read_text() == expected
 
 
-def test_hub_yaml_adapter_honors_each_role_device(tmp_path, config, monkeypatch):
+@pytest.mark.parametrize('devices', [('cuda:4', 'cuda:5'), ('mps', 'mps'), ('cpu', 'cpu')])
+def test_hub_yaml_adapter_honors_each_role_device(tmp_path, config, monkeypatch, devices):
     from guardllm import hub_adapter
     seen = {}
     class Guard:
-        def __init__(self, model, *, device, dtype):
+        def __init__(self, model, *, device, dtype, logical_device):
             seen['guard'] = device
         def check_input(self, *args, **kwargs):
             from test_server import FakeResult
             return FakeResult()
         check_output = check_input
-    class Process:
+        def unload(self, reason):
+            seen['guard_closed'] = reason
+    class Generator:
         def __init__(self, model, *, device, **kwargs):
             seen['target'] = device
-            self.port = kwargs['port']
-        def __enter__(self): return self
-        def __exit__(self, *args): pass
-    class Generator:
-        def __init__(self, **kwargs): pass
         def generate(self, *args, **kwargs):
             return {'response':'answer', 'truncated':False}
-    monkeypatch.setattr('guardllm.model.XGuard',Guard)
-    monkeypatch.setattr('guardllm.generation.LocalQwen',Generator)
-    monkeypatch.setattr(hub_adapter,'VllmProcess',Process)
+        def unload(self, reason):
+            seen['target_closed'] = reason
+    monkeypatch.setattr(hub_adapter, 'ManagedXGuard', Guard)
+    monkeypatch.setattr(hub_adapter, 'ManagedQwen', Generator)
+    config['guard']['device'], config['qwen']['device'] = devices
     state=snapshot(config)
     assert hub_adapter.run({'models':state['models'],'common':{'device':'cuda:0'},
                             'chapter_params':{'text':'hello','mode':'full'}},tmp_path)==0
-    assert seen=={'guard':'cuda:4','target':'cuda:5'}
+    assert seen == {'guard': devices[0], 'target': devices[1], 'guard_closed': 'shutdown', 'target_closed': 'shutdown'}

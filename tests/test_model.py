@@ -44,6 +44,28 @@ def guard(tmp_path):
     return XGuard(str(tmp_path))
 
 
+def test_mps_is_available_to_both_roles_and_checked_before_download(guard, monkeypatch):
+    from guardllm.settings import device_value
+
+    assert device_value('mps', 'guard') == 'mps'
+    assert device_value('mps', 'target') == 'mps'
+    mps = SimpleNamespace(is_available=lambda: False)
+    monkeypatch.setitem(sys.modules, 'torch', SimpleNamespace(backends=SimpleNamespace(mps=mps), float16='float16'))
+    guard.device = 'mps'
+    with pytest.raises(ValueError, match='MPS'):
+        guard._load()
+    mps.is_available = lambda: True
+    tokenizer = Mock()
+    tokenizer.encode.side_effect = [[1], [2]]
+    load = Mock()
+    monkeypatch.setitem(sys.modules, 'transformers', SimpleNamespace(
+        AutoTokenizer=SimpleNamespace(from_pretrained=Mock(return_value=tokenizer)),
+        AutoModelForCausalLM=SimpleNamespace(from_pretrained=load)))
+    guard._load()
+    assert load.call_args.kwargs['device_map'] == {'': 'mps'}
+    assert load.call_args.kwargs['torch_dtype'] == 'float16'
+
+
 def test_metadata_does_not_load_weights(guard):
     assert guard.metadata()["state"] == "unloaded"
     assert len(guard.metadata()["labels"]) == 2

@@ -18,6 +18,28 @@ from .model_paths import local_snapshot, resolve_model_path, ModelLoadProgress
 
 DEFAULT_MODEL = "Alibaba-AAIG/YuFeng-XGuard-Reason-8B"
 
+
+def inference_device(device):
+    if device == 'mps' or (device == 'auto' and sys.platform == 'darwin'):
+        import torch
+        mps = getattr(getattr(torch, 'backends', None), 'mps', None)
+        if mps and mps.is_available():
+            return 'mps'
+        if device == 'mps':
+            raise ValueError(tr('devices.mps_unavailable'))
+        return 'cpu'
+    return device
+
+
+def inference_dtype(device, dtype):
+    import torch
+    if device == 'cpu':
+        return torch.float32
+    if dtype != 'auto':
+        return getattr(torch, dtype)
+    return torch.float16 if device == 'mps' else 'auto'
+
+
 # Display translations only; the model's own id2risk mapping is authoritative.
 def label_display_name(label, fallback=None):
     key = "risk." + str(label)
@@ -121,6 +143,9 @@ class XGuard:
         torch = sys.modules.get("torch")
         if torch is not None and hasattr(torch, "cuda") and torch.cuda.is_initialized():
             torch.cuda.empty_cache()
+        mps = getattr(getattr(torch, 'backends', None), 'mps', None)
+        if self.device == 'mps' and mps and mps.is_available():
+            torch.mps.empty_cache()
 
     def unload(self, reason="manual"):
         with self._lock:
@@ -152,12 +177,12 @@ class XGuard:
         self.state = "loading"
         logging.getLogger(__name__).info("XGuard loading (reload)")
         try:
+            self.device = inference_device(self.device)
             self.load_progress.reset()
             self.model_path = resolve_model_path(self.requested_model,
                 log=logging.getLogger(__name__).info, progress=self.load_progress)
             self.load_progress('loading', path=self.model_path)
             self._read_labels()
-            import torch
             from transformers import AutoModelForCausalLM, AutoTokenizer
             tokenizer = AutoTokenizer.from_pretrained(self.model_path)
             label_ids = []
@@ -166,15 +191,10 @@ class XGuard:
                 if len(ids) != 1:
                     raise ValueError(tr("msg.xguard.label.does.not.encode.as.a.single.token", p0=label))
                 label_ids.append(ids[0])
-            # Explicit dtype wins; "auto" keeps the per-device default
-            # (float32 on CPU for numerical safety, checkpoint dtype on GPU).
-            if self.dtype != "auto" and self.device != "cpu":
-                dtype = getattr(torch, self.dtype)
-            else:
-                dtype = torch.float32 if self.device == "cpu" else "auto"
+            dtype = inference_dtype(self.device, self.dtype)
             self._model = AutoModelForCausalLM.from_pretrained(
                 self.model_path, torch_dtype=dtype,
-                device_map=self.device, attn_implementation="sdpa",
+                device_map={'': 'mps'} if self.device == 'mps' else self.device, attn_implementation="sdpa",
             )
             self._model.eval()
             self._tokenizer, self._label_ids = tokenizer, label_ids

@@ -8,7 +8,7 @@ import pytest
 from guardllm import model_paths as paths
 from guardllm.model import XGuard
 from guardllm.generation import ManagedQwen
-from guardllm.vllm_process import VllmProcess
+from guardllm.qwen import QwenGenerator
 from guardllm.settings import EnvironmentSettings
 from test_server import running_server, send, urlopen
 from test_settings import config
@@ -137,18 +137,23 @@ def test_lightweight_http_endpoints_and_startup_never_download(tmp_path,download
 
 
 @pytest.mark.parametrize('existing',[False,True])
-def test_vllm_receives_local_path_before_process_start(tmp_path,downloads,monkeypatch,existing):
-    import guardllm.vllm_process as module
+def test_transformers_receives_local_path_before_loading(tmp_path,downloads,monkeypatch,existing):
     target=checkpoint(tmp_path/'models/Target') if existing else tmp_path/'models/Org/Target'
-    process=VllmProcess('served-alias',8999,.4,device='cuda:4',command=['python','-m','vllm','serve','Org/Target','--port','8999'])
+    generator = QwenGenerator('Org/Target', 'mps', 'auto', 8192)
     assert not downloads
-    def start(command,**kwargs):
-        assert command[command.index('serve')+1]==str(target)
-        assert paths.is_complete(target)
-        assert kwargs['env']['CUDA_VISIBLE_DEVICES']=='4'
-        return SimpleNamespace(pid=987654,poll=lambda:None)
-    monkeypatch.setattr(module.subprocess,'Popen',start);monkeypatch.setattr(process,'_ready',lambda:True)
-    process.start()
+    mps = SimpleNamespace(is_available=lambda: False)
+    monkeypatch.setitem(sys.modules, 'torch', SimpleNamespace(backends=SimpleNamespace(mps=mps), float16='float16'))
+    with pytest.raises(ValueError, match='MPS'):
+        generator._load()
+    assert not downloads
+    mps.is_available = lambda: True
+    load = Mock()
+    monkeypatch.setitem(sys.modules, 'transformers', SimpleNamespace(AutoTokenizer=Mock(),
+                        AutoModelForCausalLM=SimpleNamespace(from_pretrained=load)))
+    generator._load()
+    generator._load()
+    load.assert_called_once_with(str(target), dtype='float16', device_map={'': 'mps'})
+    assert paths.is_complete(target)
     assert len(downloads)==(0 if existing else 1)
     if not existing:assert downloads[0]['local_dir']==str(target)
 
@@ -157,8 +162,8 @@ def test_progress_is_serializable_without_loading(tmp_path,downloads):
     guard=XGuard('Org/Guard');guard.state='loading';guard.load_progress('download',received=123,total=456,target=tmp_path)
     assert guard.metadata()['state']=='downloading'
     assert json.loads(json.dumps(guard.metadata()))['progress']['target']==str(tmp_path)
-    process=VllmProcess('Org/Target',8999,.4,command=['vllm','serve','Org/Target'])
-    qwen=ManagedQwen(process);qwen.state='loading';process.load_progress('download',received=5,target=tmp_path)
+    qwen = QwenGenerator('Org/Target', 'cpu', 'auto', 8192)
+    qwen.load_progress('download', received=5, target=tmp_path)
     assert qwen.metadata()['state']=='downloading' and not downloads
 
 
@@ -176,9 +181,9 @@ def test_endpoint_override_and_integrated_root(tmp_path,monkeypatch):
 
 def test_missing_generator_checked_only_at_generation(tmp_path, downloads):
     path = tmp_path / "missing-qwen"
-    process = VllmProcess(str(path), 8999, .45, command=["vllm", "serve", str(path)])
+    process = ManagedQwen(str(path), device='cpu')
     with pytest.raises(FileNotFoundError, match="config.json"):
-        process.start()
+        process.generate('hello')
     assert not downloads and process.process is None
 
 

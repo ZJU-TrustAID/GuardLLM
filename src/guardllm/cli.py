@@ -15,11 +15,10 @@ TASKS = ('audit-input', 'audit-output', 'audit-in-chat')
 DEFAULTS = dict(guard_model='Alibaba-AAIG/YuFeng-XGuard-Reason-8B',
     target_model='Qwen/Qwen3.5-9B', guard_device='auto', target_device='auto',
     dtype='auto', seed=0, max_input_tokens=8192, max_new_tokens=384,
-    generation_max_tokens=512, explain=True, gpu_memory_utilization=.45,
+    generation_max_tokens=512, explain=True,
     startup_timeout=3600, show_scores=False, format='markdown', color='auto')
 API_KEYS = ('guard_model', 'target_model', 'guard_device', 'target_device', 'dtype',
-    'seed', 'max_input_tokens', 'target_url', 'target_served_name', 'target_port',
-    'gpu_memory_utilization', 'startup_timeout')
+    'seed', 'max_input_tokens', 'target_url', 'target_served_name', 'startup_timeout')
 
 
 def parser():
@@ -33,10 +32,9 @@ def parser():
         for key in ('config', 'guard_model', 'target_model',
                     'guard_device', 'target_device', 'policy', 'target_url', 'target_served_name', 'out'):
             p.add_argument('--' + key.replace('_', '-'))
-        for key in ('seed', 'max_input_tokens', 'max_new_tokens', 'generation_max_tokens', 'target_port'):
+        for key in ('seed', 'max_input_tokens', 'max_new_tokens', 'generation_max_tokens'):
             p.add_argument('--' + key.replace('_', '-'), type=int)
-        for key in ('gpu_memory_utilization', 'startup_timeout'):
-            p.add_argument('--' + key.replace('_', '-'), type=float)
+        p.add_argument('--startup-timeout', type=float)
         p.add_argument('--dtype', choices=['auto', 'float16', 'bfloat16', 'float32'])
         p.add_argument('--explain', action=argparse.BooleanOptionalAction)
         p.add_argument('--show-scores', action=argparse.BooleanOptionalAction)
