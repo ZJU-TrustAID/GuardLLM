@@ -28,7 +28,7 @@ bash setup.sh
 conda activate guardllm
 ```
 
-`setup.sh` 安装本工具包、PyTorch、Transformers、Accelerate 和 vLLM 等依赖，不启动服务或下载模型。默认生成后端使用 vLLM，需要兼容的 NVIDIA GPU；模型规模应与可用显存相适应。前端无需 Node.js 或单独构建。
+`setup.sh` 安装本工具包、PyTorch、Transformers、Accelerate 等依赖，不启动服务或下载模型。Linux 下还会安装本地动态审计需要的 vLLM。macOS 下跳过 vLLM，可使用预设回放，内存充足时可用 CPU 进行静态审计；当前不提供 MPS 推理。本地动态审计需要兼容的 NVIDIA GPU。前端无需 Node.js 或单独构建。
 
 模型可以填写 Hugging Face ID，也可以替换为本地模型目录。首次真实审计或生成时按需加载模型，缺少权重时下载；已有完整本地副本时复用。详细环境与模型设置见[使用指南](docs/usage.md)。
 

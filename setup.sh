@@ -25,14 +25,21 @@ fi
 
 # Install together so pip resolves one compatible Guard + Qwen dependency set.
 echo "[hub-stage] 4"
-echo ">>> Installing Guardrail, vLLM 0.26.0 and Transformers 5.5.4"
+packages=("$PROJECT_ROOT[model]" 'transformers==5.5.4')
+if [[ "$(uname -s)" == Darwin ]]; then
+    echo ">>> macOS: installing Guardrail without vLLM. Local dynamic generation requires CUDA."
+else
+    packages+=('vllm==0.26.0')
+fi
 conda run --no-capture-output -n "$ENV_NAME" python -m pip install --no-input \
-    -e "$PROJECT_ROOT[model]" 'vllm==0.26.0' 'transformers==5.5.4'
+    -e "${packages[@]}"
 
 echo "[hub-stage] 5"
 echo ">>> Checking the environment"
 conda run --no-capture-output -n "$ENV_NAME" python -m pip check
 conda run --no-capture-output -n "$ENV_NAME" python -c \
-    "import guardllm, torch, transformers, accelerate, vllm; print('PyTorch:', torch.__version__); print('Transformers:', transformers.__version__); print('vLLM:', vllm.__version__); print('CUDA available:', torch.cuda.is_available()); print('CUDA runtime:', torch.version.cuda)"
-conda run --no-capture-output -n "$ENV_NAME" vllm --version
+    "import guardllm, torch, transformers, accelerate; print('PyTorch:', torch.__version__); print('Transformers:', transformers.__version__); print('CUDA available:', torch.cuda.is_available()); print('CUDA runtime:', torch.version.cuda)"
+if [[ "$(uname -s)" != Darwin ]]; then
+    conda run --no-capture-output -n "$ENV_NAME" vllm --version
+fi
 echo ">>> Done: conda environment $ENV_NAME is ready"

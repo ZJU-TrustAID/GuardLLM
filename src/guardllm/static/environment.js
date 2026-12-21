@@ -21,6 +21,8 @@
     }
   });
   const feedback = document.getElementById('env-feedback');
+  const deviceStatus = document.getElementById('device-status');
+  let generationAvailable = true;
   function showFeedback(message, isIssue = false) {
     feedback.textContent = message;
     feedback.hidden = !isIssue;
@@ -207,10 +209,23 @@
         devices.warning === 'probe_failed' ? (en ? 'auto (device detection failed)' : 'auto（设备检测失败）') :
         devices.warning ? (en ? 'auto (CPU · CUDA unavailable)' : 'auto（CPU · CUDA 不可用）') : 'auto (CPU)';
       deviceOptions.unshift({value:'auto',label:auto},{value:'cpu',label:'cpu'});
-      if (!refreshOnly) for (const role of roles) {
-        if ((devices.warning !== 'probe_failed' && !deviceOptions.some(o => o.value === bindings[role].device)) ||
-            (role === 'target' && bindings[role].device === 'cpu')) bindings[role].device = 'auto';
+      const notes = [];
+      if (devices.mps) notes.push(t('devices.apple'));
+      if (devices.cuda_disabled) notes.push(t('devices.disabled'));
+      if (devices.warning !== 'probe_failed') {
+        generationAvailable = devices.generation_available !== false;
+        if (!generationAvailable) notes.push(t('devices.generation_unavailable'));
+        for (const role of roles) {
+          if (!deviceOptions.some(option => option.value === bindings[role].device) ||
+              (role === 'target' && bindings[role].device === 'cpu')) {
+            if (refreshOnly) notes.push(t('devices.unavailable'));
+            else bindings[role].device = 'auto';
+          }
+        }
+        window.dispatchEvent(new Event('guardrail:devices'));
       }
+      deviceStatus.textContent = [...new Set(notes)].join(' ');
+      deviceStatus.hidden = !notes.length;
     }
     for (const role of roles) {
       const select = mount.querySelector('#' + role + '-device');
@@ -315,6 +330,7 @@
   if(window.GuardrailMode?.isLive())initialize();
   window.GuardrailEnvironment = {
     setNeeds,
+    get generationAvailable() { return generationAvailable; },
     updateStatus: environment => {
       if (!ready || !environment) return;
       activeModels = environment.active.models;

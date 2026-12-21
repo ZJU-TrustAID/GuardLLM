@@ -27,6 +27,7 @@ function count() {
 function setStage(mode=auditMode) {
   if (busy) return;
   if (['dynamic','static'].includes(mode)) auditMode=mode;
+  if (window.GuardrailEnvironment?.generationAvailable === false) auditMode='static';
   stage=auditMode==='dynamic'?'chat':$('static-target').value;
   const supplied=stage==='output';
   window.GuardrailEnvironment?.setNeeds(stage==='chat');
@@ -60,6 +61,12 @@ function setStage(mode=auditMode) {
   $('submit-text').textContent=t(stage==='output'?'flow.output.submit':stage==='chat'?'ui.send.and.audit':'ui.run.safety.check');
   autosizePrompt();
 }
+function updateGenerationMode() {
+  const unavailable = window.GuardrailEnvironment?.generationAvailable === false;
+  document.querySelector('[data-audit-mode="dynamic"]').disabled = busy || unavailable;
+  if (unavailable && stage === 'chat' && !busy) setStage('static');
+}
+window.addEventListener('guardrail:devices', updateGenerationMode);
 document.querySelectorAll('[data-audit-mode]').forEach(button=>button.addEventListener('click',()=>setStage(button.dataset.auditMode)));
 $('static-target').addEventListener('change',()=>setStage());
 document.querySelectorAll('[data-example]').forEach((button) => button.addEventListener('click', () => {
@@ -183,6 +190,7 @@ function setBusy(value) {
   $('unload-models').disabled = value || unloading;
   document.querySelectorAll('#check-form button, #check-form input, #check-form textarea, #check-form select, [data-stage]').forEach((node) => { if (!node.classList.contains('guard-stage-pick') && !node.hasAttribute('data-audit')) node.disabled = value; });
   $('generation-tokens').disabled = value || stage !== 'chat';
+  updateGenerationMode();
   const button=$('submit');
   button.type=value?'button':'submit';
   button.dataset.action=value?'cancel':'send';

@@ -12,11 +12,13 @@ import signal
 import shutil
 import socket
 import subprocess
+import sys
 import time
 import tempfile
 from urllib.request import ProxyHandler, build_opener
 
 from .generation import DEFAULT_QWEN_MODEL
+from .device_inventory import cuda_disabled, worker_mask
 from .model_source import resolve_model_source
 from .lifecycle import idle_minutes
 
@@ -85,7 +87,7 @@ def qwen_env(config, base=None):
     env = dict(base if base is not None else os.environ)
     device = str(config.get("qwen", {}).get("device") or "")
     if device.startswith("cuda:"):
-        env["CUDA_VISIBLE_DEVICES"] = device.split(":", 1)[1]
+        env["CUDA_VISIBLE_DEVICES"] = worker_mask(device.split(":", 1)[1], env)
     # The bundled FlashInfer build may try to JIT compile ``compute_89`` with
     # an older system nvcc on L40 hosts.  Native sampling is compatible with
     # the same vLLM server and avoids making frontend startup depend on that
@@ -146,16 +148,23 @@ def stop_children(children, grace=10):
 
 def run(config, root):
     from .settings import resolve_devices
+    generation_disabled = sys.platform == 'darwin' or cuda_disabled()
+    if generation_disabled:
+        config = {**config, 'guard': {**config['guard'], 'device': 'cpu'},
+                  'qwen': {**config['qwen'], 'device': 'auto'}}
     card_config = json.dumps(config)
     config = resolve_devices(config)
     qwen_command, guard_command = build_commands(config, root)
     for name, command in (("qwen", qwen_command), ("guard", guard_command)):
+        if name == 'qwen' and generation_disabled:
+            continue
         executable = command[0]
         if os.sep in executable:
             executable = str(root / executable)
         if shutil.which(executable) is None:
             raise ValueError(tr("msg.cannot.find.the.launch.command.update.command.in.the.configuratio", p0=name, p1=command[0]))
-    check_port("127.0.0.1", config["qwen"]["port"])
+    if not generation_disabled:
+        check_port("127.0.0.1", config["qwen"]["port"])
     check_port(config["web"]["host"], config["web"]["port"])
     log_dir = root / "runs"
     log_dir.mkdir(exist_ok=True)

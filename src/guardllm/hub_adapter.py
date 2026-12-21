@@ -159,7 +159,7 @@ def run(config: dict[str, Any], output_dir: Path) -> int:
                 _entry_string(target_entry),
                 port=int(extra.get("vllm_port") or 8767),
                 gpu_memory_utilization=float(extra.get("gpu_memory_utilization") or 0.65),
-                device=target_device, dtype=dtype,
+                device=target_device, dtype=dtype, logical_device=True,
             ) as vllm:
                 generator = LocalQwen(
                     base_url=f"http://127.0.0.1:{vllm.port}/v1", model=DEFAULT_SERVED_NAME

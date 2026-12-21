@@ -234,13 +234,11 @@
     var info = cfg.devices || { gpus: [], warning: "probe_failed" };
     var gpus = info.gpus;
     var en = document.documentElement.lang.toLowerCase().indexOf("en") === 0;
-    var label = gpus.length ? tr("envcard.device.auto") :
-      info.mps ? "auto (Apple MPS)" : "auto (CPU)";
+    var label = gpus.length ? tr("envcard.device.auto") : "auto (CPU)";
     if (info.warning === "probe_failed") label = en ? "auto (device detection failed)" : "auto（设备检测失败）";
     if (info.warning === "cuda_unavailable") label += en ? " · CUDA unavailable" : " · CUDA 不可用";
     select.appendChild(h("option", { value: "auto", text: label }));
     select.appendChild(h("option", { value: "cpu", text: "cpu" }));
-    if (info.mps) select.appendChild(h("option", { value: "mps", text: "mps (Apple MPS)" }));
     gpus.forEach(function (gpu) {
       var free = gpu.memory_free_mb == null ? "—" : (gpu.memory_free_mb / 1024).toFixed(1);
       var total = gpu.memory_total_mb == null ? "—" : (gpu.memory_total_mb / 1024).toFixed(1);

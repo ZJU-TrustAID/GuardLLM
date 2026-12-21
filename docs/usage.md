@@ -13,7 +13,7 @@ conda activate guardllm
 
 安装脚本创建 Python 环境、安装依赖并自检，不启动服务、不下载权重。前端不需要安装 Node.js。已有环境可重复运行脚本补装依赖；代码更新后，运行 `python -m pip install -e .` 可更新命令入口。
 
-模型既可填写本地目录，也可填写 Hugging Face ID。使用仓库 ID 时，先复用 `models/<org>/<name>` 或旧的 `models/<name>` 中的完整副本，缺失时下载到前者。集成部署复用 TrustLLM 共享模型目录。设备参数 `guard_device` 与 `target_device` 分别绑定护栏和生成模型，CUDA 编号为物理显卡编号，与网页一致。静态审计不启动生成模型。
+模型既可填写本地目录，也可填写 Hugging Face ID。使用仓库 ID 时，先复用 `models/<org>/<name>` 或旧的 `models/<name>` 中的完整副本，缺失时下载到前者。集成部署复用 TrustLLM 共享模型目录。CLI 和 Python 的 `guard_device` 与 `target_device` 分别指定物理显卡。网页按服务可见顺序编号，例如服务以 `CUDA_VISIBLE_DEVICES=3,2` 启动时，网页的 `cuda:0` 对应物理卡 3。静态审计不启动生成模型。
 
 ## 2. 命令行调用
 

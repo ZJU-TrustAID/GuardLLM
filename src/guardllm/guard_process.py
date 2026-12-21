@@ -16,6 +16,7 @@ import threading
 import time
 
 from .lang import current_lang, tr
+from .device_inventory import worker_mask
 from .cancellation import Cancelled, current, check as check_cancelled
 from .model import DEFAULT_MODEL, GuardrailResult, XGuard, validate_check
 from .model_source import require_local_model_file
@@ -34,7 +35,7 @@ class ManagedXGuard(XGuard):
     interruptible_shutdown = True
 
     def __init__(self, model_path=DEFAULT_MODEL, device="auto", max_input_tokens=8192,
-                 dtype="auto", *, request_timeout=3600, stop_timeout=5, worker_env=None):
+                 dtype="auto", *, request_timeout=3600, stop_timeout=5, worker_env=None, logical_device=False):
         if not re.fullmatch(r"auto|cpu|cuda:\d+", device):
             raise ValueError(tr("msg.device.must.be.auto.cpu.or.cuda.n"))
         # The worker reads the labels when it starts. A broken local model
@@ -42,6 +43,7 @@ class ManagedXGuard(XGuard):
         super().__init__(model_path, device, max_input_tokens, dtype, defer_labels=True)
         self.request_timeout, self.stop_timeout = request_timeout, stop_timeout
         self.worker_env = dict(worker_env or {})
+        self.logical_device = logical_device or device == 'auto'
         self.process = None
         self._socket = None
         self._buffer = b""
@@ -80,9 +82,11 @@ class ManagedXGuard(XGuard):
             self.device = "cuda:" + str(max(devices, key=lambda d: d["memory_free_mb"] or 0)["index"]) if devices else "cpu"
         env = dict(os.environ)
         env.update(self.worker_env)
-        # The UI uses physical GPU indices. Restrict visibility before importing
-        # any CUDA library, then address the sole visible GPU as cuda:0.
-        env["CUDA_VISIBLE_DEVICES"] = self.device.split(":", 1)[1] if self.device.startswith("cuda:") else ""
+        if self.device.startswith('cuda:'):
+            index = self.device.split(':', 1)[1]
+            env['CUDA_VISIBLE_DEVICES'] = worker_mask(index, env) if self.logical_device else index
+        else:
+            env['CUDA_VISIBLE_DEVICES'] = ''
         env["PYTHONPATH"] = os.pathsep.join(filter(None, [str(Path(__file__).parent.parent), env.get("PYTHONPATH")]))
         env["PYTHONUNBUFFERED"] = "1"
         parent, child = socket.socketpair()

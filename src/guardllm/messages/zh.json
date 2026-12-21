@@ -1,4 +1,6 @@
 {
+  "devices.unavailable": "所选 GPU 不在服务的可见范围内，请刷新并重新选择。",
+  "devices.generation_unavailable": "本地动态审计需要可用的 NVIDIA CUDA 设备。请使用静态审计或预设回放。",
   "check.local_snapshot": "本地副本",
   "validation.path_required": "请填写本地模型目录",
   "validation.directory_missing": "本地模型路径不存在或不是目录",

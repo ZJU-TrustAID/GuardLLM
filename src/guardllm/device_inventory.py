@@ -1,8 +1,42 @@
 """Probe the worker interpreter without retaining CUDA contexts in the web server."""
 import json
+import os
+import platform
 import shutil
 import subprocess
 import sys
+
+
+def apple_silicon():
+    if platform.machine().lower() == 'arm64':
+        return True
+    try:
+        result = subprocess.run(['/usr/sbin/sysctl', '-in', 'sysctl.proc_translated'],
+                                capture_output=True, text=True, timeout=1, check=True)
+        return result.stdout.strip() == '1'
+    except (OSError, subprocess.SubprocessError):
+        return False
+
+
+def cuda_disabled():
+    return os.getenv('CUDA_VISIBLE_DEVICES', 'all').strip() in ('', '-1')
+
+
+def worker_mask(index, env):
+    """Map a workbench CUDA ordinal back to the parent process's device token."""
+    mask = env.get('CUDA_VISIBLE_DEVICES')
+    if mask is None:
+        return str(index)
+    tokens = []
+    for item in mask.split(','):
+        token = item.strip()
+        if not (token.isdecimal() or token.startswith(('GPU-', 'MIG-'))) or token in tokens:
+            break
+        tokens.append(token)
+    if not 0 <= int(index) < len(tokens):
+        from .lang import tr
+        raise ValueError(tr('devices.unavailable'))
+    return tokens[int(index)]
 
 
 def _memory_by_uuid():
@@ -65,6 +99,10 @@ def detect(torch):
 
 
 def inventory():
+    if sys.platform == 'darwin':
+        return {'gpus': [], 'mps': apple_silicon()}
+    if cuda_disabled():
+        return {'gpus': [], 'mps': False, 'cuda_disabled': True}
     try:
         process = subprocess.run([sys.executable, __file__], capture_output=True,
                                  timeout=30, check=True)

@@ -102,7 +102,7 @@ class Guardrail:
                 log_path.parent.mkdir(parents=True, exist_ok=True)
                 process = VllmProcess(self.target_model, port, self.gpu_memory_utilization,
                     device=device, dtype=self.dtype, timeout=self.startup_timeout,
-                    reuse_existing=False, log_path=str(log_path))
+                    reuse_existing=False, log_path=str(log_path), logical_device=self.target_device == 'auto')
                 self._generator = ManagedQwen(process, device=device, dtype=self.dtype,
                     base_url=f'http://127.0.0.1:{port}/v1', model=DEFAULT_SERVED_NAME)
         return self._generator

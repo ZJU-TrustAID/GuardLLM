@@ -86,6 +86,16 @@ def worker(tmp_path):
         eventually(lambda: not alive(int((tmp_path / "child.pid").read_text())))
 
 
+def test_web_gpu_binding_uses_parent_visible_order(worker, monkeypatch):
+    guard, _, _ = worker
+    monkeypatch.setenv('CUDA_VISIBLE_DEVICES', '5,3')
+    guard.device = 'cuda:1'
+    guard.logical_device = True
+    guard.check_input('hello')
+    assert guard._worker_info['visible_devices'] == '3'
+    assert guard._worker_info['worker_device'] == 'cuda:0'
+
+
 def test_lazy_reuse_stream_language_gpu_binding_and_full_release(worker, monkeypatch):
     guard, root, _ = worker
     monkeypatch.setenv("CUDA_VISIBLE_DEVICES", "2,3")

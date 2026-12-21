@@ -27,7 +27,7 @@ from .lifecycle import ModelLifecycle, idle_minutes
 from .jobs import BackgroundJobs
 from .cancellation import Cancelled, check as check_cancelled
 from . import model_paths
-from .device_inventory import inventory
+from .device_inventory import cuda_disabled, inventory
 from .settings import EnvironmentSettings, validate_entry
 
 LOG = logging.getLogger(__name__)
@@ -138,6 +138,7 @@ def make_server(guard: XGuard, host="127.0.0.1", port=8766, *, generator=None, t
     lifecycle = ModelLifecycle(guard, generator, guard_minutes=guard_minutes, qwen_minutes=qwen_minutes)
     tracked_guard = lifecycle.guard
     chat = GuardedChat(tracked_guard, lifecycle.generator) if generator is not None else None
+    local_generation = isinstance(generator, ManagedQwen)
 
     jobs = BackgroundJobs()
 
@@ -224,7 +225,10 @@ def make_server(guard: XGuard, host="127.0.0.1", port=8766, *, generator=None, t
                 self.send_json(200, settings.local_models())
                 return
             if path == "/api/devices":
-                self.send_json(200, inventory())
+                devices = inventory()
+                if local_generation and devices.get('warning') != 'probe_failed':
+                    devices['generation_available'] = bool(devices['gpus'])
+                self.send_json(200, devices)
                 return
             if path.startswith("/api/jobs/"):
                 try:
@@ -371,6 +375,9 @@ def make_server(guard: XGuard, host="127.0.0.1", port=8766, *, generator=None, t
                     self.send_json(200, lifecycle.unload())
                     return
                 payload = validate_chat_request(data) if path == "/api/chat" else validate_request(data)
+                if path == '/api/chat' and local_generation and (sys.platform == 'darwin' or cuda_disabled()):
+                    self.send_json(503, {'detail': tr('devices.generation_unavailable')})
+                    return
                 if path == "/api/chat" and chat is None:
                     self.send_json(503, {"detail": tr("msg.no.local.generation.model.is.configured")})
                     return
@@ -434,7 +441,7 @@ def main():
     if args.device == 'auto':
         from .settings import resolve_devices
         args.device = resolve_devices(card_config)['guard']['device']
-    guard = ManagedXGuard(args.model, args.device, args.max_input_tokens, dtype=args.dtype)
+    guard = ManagedXGuard(args.model, args.device, args.max_input_tokens, dtype=args.dtype, logical_device=True)
     managed_config = os.environ.get("GUARDRAIL_MANAGED_QWEN")
     if managed_config:
         from .vllm_process import VllmProcess
@@ -443,7 +450,7 @@ def main():
             args.qwen_model, config["port"], 0.45,
             device=config["device"], dtype=config["dtype"], command=config["command"],
             cwd=config["cwd"], log_path=config["log_path"], timeout=config["timeout"],
-            reuse_existing=False, pid_file=config["pid_file"],
+            reuse_existing=False, pid_file=config["pid_file"], logical_device=True,
         )
         generator = ManagedQwen(process, base_url=args.qwen_url, model=args.qwen_model,
                                 device=config["device"], dtype=config["dtype"])
@@ -454,7 +461,8 @@ def main():
     def model_factory(section, updated):
         item = updated[section]
         if section == 'guard':
-            return ManagedXGuard(item['model'], item['device'], args.max_input_tokens, dtype=item.get('dtype', 'auto'))
+            return ManagedXGuard(item['model'], item['device'], args.max_input_tokens, dtype=item.get('dtype', 'auto'),
+                                 logical_device=True)
         if not managed_config:
             raise ValueError(tr("msg.external.qwen.services.must.be.configured.by.their.launcher.use.s"))
         from .launcher import build_commands
@@ -462,7 +470,7 @@ def main():
         process = VllmProcess(item['model'], config['port'], item['gpu_memory_utilization'],
                               device=item['device'], dtype=item.get('dtype', 'auto'), command=command,
                               cwd=config['cwd'], log_path=config['log_path'], timeout=config['timeout'],
-                              reuse_existing=False, pid_file=config['pid_file'])
+                              reuse_existing=False, pid_file=config['pid_file'], logical_device=True)
         model = ManagedQwen(process, base_url=args.qwen_url, model=args.qwen_model,
                             device=item['device'], dtype=item.get('dtype', 'auto'))
         model.model_path = item['model']

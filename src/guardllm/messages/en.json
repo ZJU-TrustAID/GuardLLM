@@ -1,4 +1,6 @@
 {
+  "devices.unavailable": "The selected GPU is not visible to this service. Refresh devices and select again.",
+  "devices.generation_unavailable": "Local dynamic audits require NVIDIA CUDA. Use static auditing or preset replay instead.",
   "check.local_snapshot": "Local snapshot",
   "validation.path_required": "Enter a local model directory",
   "validation.directory_missing": "Local model path does not exist or is not a directory",

@@ -15,6 +15,7 @@ from urllib.request import ProxyHandler, build_opener
 
 from .model_paths import resolve_model_path, ModelLoadProgress, DEFAULT_HF_ENDPOINT
 from .model_source import require_local_model_file, resolve_model_source
+from .device_inventory import worker_mask
 
 DEFAULT_SERVED_NAME = "qwen3.5-9b"
 VLLM_READY_TIMEOUT = 3600
@@ -27,7 +28,7 @@ class VllmProcess:
     def __init__(self, model: str, port: int, gpu_memory_utilization: float,
                  device: str = "auto", dtype: str = "auto", *, command=None, env=None, cwd=None,
                  log_path=None, timeout=VLLM_READY_TIMEOUT, reuse_existing=True,
-                 pid_file=None) -> None:
+                 pid_file=None, logical_device=False) -> None:
         executable = command[0] if command else shutil.which("vllm")
         if executable is None:
             raise RuntimeError(tr("msg.the.vllm.command.is.unavailable.full.mode.requires.the.adapter.to"))
@@ -56,6 +57,7 @@ class VllmProcess:
         self.pid_file = Path(pid_file) if pid_file else None
         # vLLM has no --device flag; pin the card through CUDA_VISIBLE_DEVICES.
         self.visible_devices = device.split(":", 1)[1] if str(device).startswith("cuda:") else None
+        self.logical_device = logical_device
         self.process: subprocess.Popen | None = None
 
     def _ready(self) -> bool:
@@ -82,6 +84,9 @@ class VllmProcess:
 
     def start(self):
         check_cancelled()
+        env = dict(self.env if self.env is not None else os.environ)
+        if self.visible_devices is not None:
+            env['CUDA_VISIBLE_DEVICES'] = worker_mask(self.visible_devices, env) if self.logical_device else self.visible_devices
         if self.stop_event is not None and self.stop_event.is_set():
             raise RuntimeError(tr("msg.the.service.is.stopping.vllm.startup.was.cancelled"))
         if self.requested_model is not None:
@@ -105,13 +110,10 @@ class VllmProcess:
                     os.chmod(log_path, 0o666)
                 except PermissionError:
                     pass
-            env = dict(self.env if self.env is not None else os.environ)
             env.update(lang_env())
             env["HF_ENDPOINT"] = env.get("HF_ENDPOINT") or os.environ.get("HF_ENDPOINT") or DEFAULT_HF_ENDPOINT
             env["VLLM_NO_USAGE_STATS"] = "1"
             env["VLLM_USE_FLASHINFER_SAMPLER"] = "0"
-            if self.visible_devices is not None:
-                env["CUDA_VISIBLE_DEVICES"] = self.visible_devices
             self.process = subprocess.Popen(
                 self.command, stdout=log_handle, stderr=subprocess.STDOUT,
                 start_new_session=True, env=env, cwd=self.cwd,

@@ -28,7 +28,7 @@ bash setup.sh
 conda activate guardllm
 ```
 
-`setup.sh` installs the toolkit, PyTorch, Transformers, Accelerate, vLLM, and related dependencies. It does not start services or download model weights. The default generation backend uses vLLM and requires a compatible NVIDIA GPU. Choose model sizes that fit the available GPU memory. The frontend requires neither Node.js nor a separate build step.
+`setup.sh` installs the toolkit, PyTorch, Transformers, and Accelerate without starting services or downloading weights. Linux also installs vLLM for local dynamic audits, which require a compatible NVIDIA GPU. On macOS the script skips vLLM; preset replay and CPU-based static audits are available subject to memory constraints. MPS inference is not yet supported. The frontend requires neither Node.js nor a separate build step.
 
 Models may be Hugging Face IDs or local directories. Models load on demand when an actual audit or generation starts. Missing weights are downloaded, while complete local copies are reused. See the [usage guide](docs/usage.md) for environment and model configuration.
 

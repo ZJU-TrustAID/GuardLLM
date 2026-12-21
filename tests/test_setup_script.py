@@ -37,13 +37,24 @@ if 'install' in args and os.environ.get('SETUP_TEST_FAIL') == 'install': sys.exi
            'HUB_CONDA_ENV': 'selected-env', 'ALIGNMENT_ENV_NAME': 'legacy-env',
            'SETUP_TEST_LOG': str(record), 'SETUP_TEST_MARKER': str(tmp_path / 'exists')}
 
-    def run(fail=''):
+    def run(fail='', system='Linux'):
+        uname = bin_dir / 'uname'
+        uname.write_text(f'#!/bin/sh\necho {system}\n')
+        uname.chmod(0o755)
         record.write_text('')
         result = subprocess.run(['bash', str(SCRIPT)], cwd=tmp_path, env={**env, 'SETUP_TEST_FAIL': fail},
                                 capture_output=True, text=True, timeout=20)
         commands = [json.loads(line) for line in record.read_text().splitlines()]
         return result, commands
     return run
+
+
+def test_macos_setup_does_not_require_cuda(setup_runner):
+    result, commands = setup_runner(system="Darwin")
+    assert result.returncode == 0, result.stderr
+    args = [command["args"] for command in commands]
+    assert ["create", "-n", "selected-env", "python=3.11", "pip", "-y"] in args
+    assert "vllm" not in str(args) and "[model]" in str(args)
 
 
 def test_create_then_rerun_in_hub_selected_environment(setup_runner):

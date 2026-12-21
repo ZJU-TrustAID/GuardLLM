@@ -259,6 +259,18 @@ def test_missing_weights_allow_web_start_without_starting_models(setup, launch):
     assert not (root / "qwen.started").exists()
 
 
+def test_cuda_disabled_starts_workbench_without_vllm(setup, launch, monkeypatch):
+    root, config = setup
+    monkeypatch.setenv('CUDA_VISIBLE_DEVICES', '-1')
+    config['qwen'].update(command=[str(root / 'missing-vllm')], device='cpu')
+    process = launch()
+    eventually(lambda: (root / 'guard.worker').exists())
+    process.terminate()
+    output, _ = process.communicate(timeout=15)
+    assert process.returncode == 0, output
+    assert not (root / 'qwen.started').exists()
+
+
 def test_missing_guard_command_fails_before_starting_qwen(setup, launch):
     root, config = setup
     config["guard"]["command"] = [str(root / "missing-python")]
