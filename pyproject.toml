@@ -3,6 +3,7 @@ requires = ["setuptools>=68"]
 build-backend = "setuptools.build_meta"
 
 [project]
+license = { file = "LICENSE" }
 name = "guardllm"
 version = "1.0.4"
 description = "Inspectable YuFeng-XGuard input and output safety checks with a local web UI"

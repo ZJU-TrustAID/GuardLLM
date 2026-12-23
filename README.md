@@ -1,5 +1,7 @@
 # GuardLLM：大模型安全护栏工具包
 
+[![License: Apache 2.0](https://img.shields.io/badge/License-Apache_2.0-167E82)](LICENSE)
+
 [English Version](README.en.md)
 
 `GuardLLM` 是开源教材《可信大模型 · 模型篇》中安全护栏部分的配套工具包，支持对用户输入、已有模型回答和真实生成过程进行安全审计，展示判定、候选类别分数与审计解释。
@@ -203,3 +205,7 @@ python web_demo/server.py --port 8766
 | `web_demo/` | 独立在线演示启动入口与说明 |
 
 更多部署配置、底层 Python / HTTP 接口、回放录制和历史验收见[部署与实现参考](docs/deployment-and-implementation.md)。
+
+## 许可协议
+
+本项目代码采用 [Apache License 2.0](LICENSE) 协议，另有声明的部分除外。第三方代码、模型和数据集遵循各自的许可协议。

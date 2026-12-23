@@ -1,5 +1,7 @@
 # GuardLLM: Safety Guardrails for Large Language Models
 
+[![License: Apache 2.0](https://img.shields.io/badge/License-Apache_2.0-167E82)](LICENSE)
+
 [中文版](README.md)
 
 `GuardLLM` accompanies the safety guardrails section of the open textbook 《可信大模型 · 模型篇》. It audits user inputs, existing assistant responses, and live generation workflows, exposing verdicts, candidate label scores, and audit explanations.
@@ -203,3 +205,7 @@ The implementation performs independent, single-turn text audits. Static output 
 | `web_demo/` | Standalone demo launcher and documentation |
 
 Detailed deployment settings, lower-level Python/HTTP APIs, replay recording, and historical validation are retained in the [deployment and implementation reference](docs/deployment-and-implementation.md).
+
+## License
+
+Unless otherwise noted, the code is distributed under the [Apache License 2.0](LICENSE). Third-party code, models and datasets retain their own licenses.
