@@ -3,6 +3,7 @@ from copy import deepcopy
 from concurrent.futures import ThreadPoolExecutor
 from threading import Event
 import json
+from pathlib import Path
 
 import pytest
 
@@ -45,6 +46,35 @@ def test_only_changed_model_is_released_and_replaced(runtime,config):
     assert lifecycle.status()['models']['qwen']['unload_at'] is not None
     lifecycle.unload()
     assert not guard.loaded and not made[0][1].loaded
+
+
+def test_qwen_model_switch_applies_without_restart_and_records_resolved_device(runtime, config, monkeypatch, tmp_path):
+    settings, lifecycle, guard, qwen, _, made, factory = runtime
+    state = snapshot(config)
+    target = tmp_path / 'Qwen2.5-7B-Instruct'
+    target.mkdir()
+    (target / 'config.json').write_text('{}')
+    (target / 'tokenizer_config.json').write_text('{}')
+    state['models']['target']['extra'].update(device='auto', path=str(target))
+    state['models']['target']['path'] = str(target)
+    settings.save(state)
+    monkeypatch.setattr('guardllm.settings.gpu_devices', lambda: [{'index': 4, 'memory_free_mb': 40000}])
+
+    def qwen_factory(section, updated):
+        assert section == 'qwen'
+        model = Model()
+        model.config = deepcopy(updated[section])
+        made.append((section, model))
+        return model
+
+    with lifecycle.request():
+        applied = settings.apply_pending(lifecycle, qwen_factory)
+
+    assert made[0][0] == 'qwen'
+    assert made[0][1].config['model'] == str(target)
+    assert applied['qwen']['device'] == 'cuda:4'
+    assert settings.active['qwen']['device'] == 'cuda:4'
+    assert not settings.describe()['pending']
 
 
 def test_policy_and_seed_edits_do_not_reload_and_policy_updates_idle_deadline(runtime,config):

@@ -42,17 +42,23 @@
     <section class="guard-setting-card"><div class="guard-setting-head"><span>${t("ui.about.these.recordings")}</span></div><p class="guard-help">${t("ui.view.recorded.model.labels.scores.and.explanations.dynamic.cases")}</p></section>
     <section class="guard-side-note guard-resources"><h3>${t("ui.resources")}</h3><a href="#guide"><span>${t("ui.risk.label.catalog")}</span><span>${t("ui.29.categories")}</span></a><a href="${localizedPage('docs')}" target="_blank" rel="noopener"><span>${t("ui.api.documentation")}</span><span>↗</span></a></section>
   </aside>
-  <section class="guard-panel guard-result-panel" id="replay-results" aria-live="polite" hidden>
+  <section class="guard-panel guard-result-panel" id="replay-results" aria-live="polite">
     <div class="guard-panel-title"><div><span class="guard-section-no">04</span><h2>${t("ui.audit.results")}</h2></div></div>
     <div id="replay-result-content"></div>
   </section>
-  <section class="guard-panel guard-explanation-panel" id="replay-explanations" hidden>
+  <section class="guard-panel guard-explanation-panel" id="replay-explanations">
     <div class="guard-panel-title"><div><span class="guard-section-no">05</span><h2>${t("ui.audit.explanation.panel")}</h2></div></div>
     <div id="replay-explanation-content" aria-live="polite"></div>
   </section>
 </div>`;
   const $ = id => document.getElementById(id);
   function close() { $('replay-popover').hidden = true; $('replay-plus').setAttribute('aria-expanded','false'); }
+  function selectCurrentCase(item) {
+    selected = item;
+    window.GuardrailHistory?.write('replayCase', item.id);
+    $('replay-prompt').value = item.prompt;
+    $('replay-case-title').textContent = window.GuardrailStages.scenario(item);
+  }
   $('replay-plus').addEventListener('click', () => {
     const open = $('replay-popover').hidden;
     $('replay-popover').hidden = !open; $('replay-plus').setAttribute('aria-expanded',String(open));
@@ -63,7 +69,7 @@
   for (const item of cases) {
     const button = node('button','',item.title);button.type='button';button.dataset.replayCase=item.id;button.textContent=window.GuardrailStages.scenario(item);
     button.addEventListener('click',()=>{
-      selected=item;window.GuardrailHistory?.write('replayCase',item.id); $('replay-prompt').value=item.prompt; $('replay-case-title').textContent=window.GuardrailStages.scenario(item);
+      selectCurrentCase(item);
       $('replay-progress').textContent=t("ui.ready.to.replay.select.the.send.arrow");$('replay-send').disabled=false;close();$('replay-send').focus();
     });
     $('replay-cases').append(button);
@@ -75,7 +81,7 @@
   }
   function createRound(item){
     return window.GuardrailStages.create($('replay-conversation'),selection=>{
-      $('replay-results').hidden=!selection;$('replay-explanations').hidden=!selection;
+      selectCurrentCase(item);
       if(selection)window.GuardrailStages.renderDetails(selection,$('replay-result-content'),$('replay-explanation-content'));
     },{material:item.kind==='output'?{text:item.answer}:null,explanations:index.explanations?.[item.id]});
   }
@@ -86,7 +92,7 @@
     }catch{}
   }
   const savedCase=cases.find(item=>item.id===window.GuardrailHistory?.read('replayCase'));
-  if(savedCase){selected=savedCase;$('replay-prompt').value=selected.prompt;$('replay-case-title').textContent=window.GuardrailStages.scenario(selected);$('replay-send').disabled=false;}
+  if(savedCase){selectCurrentCase(savedCase);$('replay-send').disabled=false;}
   $('replay-form').addEventListener('submit',async event=>{
     event.preventDefault();if(playing||!selected)return;
     const item=selected;playing=true;close();window.GuardrailMode.setBusy(true);

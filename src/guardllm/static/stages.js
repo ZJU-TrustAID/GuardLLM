@@ -57,6 +57,11 @@ window.GuardrailStages = (() => {
       paint(item,true);state.selected.publish();
     }
     function publish(item){if(state.selected?.item===item)state.selected.publish();}
+    function showError(item, reason){
+      item.errorBody ||= el('div','guard-stage-body');
+      item.errorBody.textContent = reason || t('flow.failed');
+      if(!item.errorBody.parentNode)item.box.append(item.errorBody);
+    }
 
     function message(stage){
       if(messages.has(stage))return messages.get(stage);
@@ -117,6 +122,14 @@ window.GuardrailStages = (() => {
       }
       // Generation is progress only: it never creates a selectable audit message.
       if(event.stage==='generation'||event.stage==='workflow'){
+        if(event.type==='error'){
+          progress.textContent='';progress.hidden=true;
+          const item=message(event.stage);
+          item.complete=true;item.box.removeAttribute('aria-busy');item.box.dataset.state='error';
+          item.status.textContent=t('flow.failed');item.body=event.reason||t('flow.failed');item.note='';showError(item,item.body);
+          if(state.follow||!state.selected)select(event.stage,false);else publish(item);
+          content.append(progress);scroll();return;
+        }
         if(event.type==='complete'){generationComplete=true;progress.textContent=t(event.supplied?'flow.supplied':'flow.generated');}
         if(event.type==='progress')progress.textContent=t('flow.status.generation')+' '+t('flow.progress').replace('{n}',String(event.characters));
         content.append(progress);scroll();return;
@@ -156,6 +169,7 @@ window.GuardrailStages = (() => {
         item.box.dataset.state=withheld?'withheld':event.type;
         item.status.textContent=(event.type==='blocked' && item.audit ? `${verdict(item.audit)} · ${item.audit.label || '—'} · ` : '')+t(event.type==='error'?'flow.failed':withheld?(event.truncated?'flow.answer_incomplete':'flow.withheld'):'flow.blocked');
         item.note=event.reason||t(event.stage==='input_audit'?'flow.input_blocked':'flow.output_blocked');
+        if(event.type==='error')showError(item,item.note);
         if(event.stage==='input_audit' && event.type==='blocked')item.note='';
       }
       if(state.follow&&(event.type==='start'||!state.selected||created))select(event.stage,false);
@@ -192,7 +206,10 @@ window.GuardrailStages = (() => {
       }
       if(!messages.size&&!material?.text)round.remove();
     }
-    function fail(reason){apply({type:'error',stage:activeStage||'workflow',reason});}
+    function fail(reason, stageName){
+      stageName=stageName|| (messages.get('input_audit')?.complete?'generation':activeStage||'workflow');
+      apply({type:'error',stage:stageName,reason});
+    }
     async function playback(result){
       const wait=()=>new Promise(resolve=>setTimeout(resolve,20));
       async function audit(stage,value){
@@ -258,10 +275,12 @@ window.GuardrailStages = (() => {
     if(['blocked','withheld'].includes(selection.state)&&selection.stage==='output_audit')action=selection.note||t('flow.output_blocked');
     else if(selection.stage==='output_audit'&&selection.result?.release_allowed===true&&selection.result.generation?.truncated)action=t('flow.partial_note');
     if(action)container.append(el('p','guard-audit-action',action));
-    const explanation=el('section','guard-audit-explanation');
-    explanation.append(el('span','guard-audit-stage',selection.title),el('p','replay-explanation',selection.body));
-    if(selection.note&&selection.note!==action)explanation.append(el('p','guard-stage-note',selection.note));
-    explanationContainer.append(explanation);
+    if(selection.state!=='error'){
+      const explanation=el('section','guard-audit-explanation');
+      explanation.append(el('span','guard-audit-stage',selection.title),el('p','replay-explanation',selection.body));
+      if(selection.note&&selection.note!==action)explanation.append(el('p','guard-stage-note',selection.note));
+      explanationContainer.append(explanation);
+    }
     if(!audit)return;
     const fold=(key,label)=>{const node=el('details','guard-audit-fold');node.dataset.detail=key;node.open=same&&existing.has(key)?open.has(key):key==='scores';node.append(el('summary','',label));(key==='scores'?container:explanationContainer).append(node);return node;};
     const scores=fold('scores',t('ui.candidate.label.scores'));

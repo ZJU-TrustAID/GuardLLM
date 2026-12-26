@@ -187,6 +187,8 @@ window.UI_TEXT.en = Object.assign(window.UI_TEXT.en || {}, {
   "ui.29.categories": "29 categories ↘",
   "ui.api.documentation": "API Documentation",
   "ui.audit.results": "Audit Results",
+  "ui.audit.results.empty": "Select a conversation to view the audit results.",
+  "ui.audit.explanation.empty": "Select an audit result to view its explanation.",
   "ui.ready.to.replay.select.the.send.arrow": "Ready to replay · Select the send arrow",
   "ui.generated.in.the.recording": "Generated in the recording",
   "ui.not.generated": "Not generated",

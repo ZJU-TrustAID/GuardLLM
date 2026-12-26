@@ -6,6 +6,7 @@ from urllib.request import ProxyHandler, Request, build_opener
 
 import pytest
 
+from guardllm.guard_process import ModelWorkerError
 from guardllm.server import make_server, validate_request
 
 # Local test traffic must not inherit the workstation's outbound proxy.
@@ -109,6 +110,35 @@ def test_http_errors_are_not_reported_as_safe():
         code, body = send(base, {"text": "hello"})
         assert code == 503 and "verdict" not in body
         assert "model unavailable" not in body["detail"]
+
+
+@pytest.mark.parametrize('code,role,device,detail', [
+    ('cuda_oom', 'qwen', 'cuda:5', 'Qwen 模型在 cuda:5 上加载失败：显存不足。'),
+    ('cuda_oom', 'guard', 'cuda:2', 'XGuard 模型在 cuda:2 上加载失败：显存不足。'),
+])
+def test_model_worker_errors_return_targeted_details(code, role, device, detail):
+    with running_server() as (guard, base):
+        guard.error = ModelWorkerError('raw OOM', code=code, role=role, device=device)
+        status, body = send(base, {'text': 'hello'})
+        assert status == 503
+        assert body == {'code': code, 'role': role, 'stage': 'input_audit', 'device': device, 'detail': detail}
+
+
+def test_dynamic_pipeline_preserves_model_worker_error_code():
+    class Generator:
+        managed = True
+        def generate(self, text, **kwargs):
+            raise ModelWorkerError('raw OOM', code='cuda_oom', role='qwen', device='cuda:5')
+        def unload(self, reason='manual'):
+            pass
+        def metadata(self):
+            return {'state': 'ready', 'device': 'cuda:5'}
+
+    with running_server(generator=Generator()) as (guard, base):
+        status, body = send(base, {'text': 'hello'}, endpoint='/api/chat')
+        assert status == 503
+        assert body['code'] == 'cuda_oom' and body['role'] == 'qwen' and body['device'] == 'cuda:5'
+        assert body['detail'] == 'Qwen 模型在 cuda:5 上加载失败：显存不足。'
 
 
 def test_trust_proxy_accepts_hub_proxied_requests():

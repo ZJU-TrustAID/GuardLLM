@@ -28,6 +28,10 @@ for(const language of ['zh','en']){
  try{return req.respond({contentType:name.endsWith('.json')?'application/json':name.endsWith('.js')?'text/javascript':name.endsWith('.css')?'text/css':'text/html',body:await fs.readFile(path.join(assets,name))});}catch{return req.abort();}
  });
  await page.goto('http://guardrail.test/?reset=1&lang='+language);await page.click('[data-run-mode="live"]');await page.waitForSelector('#target-device');
+ assert.equal(await page.$eval('#result-panel',e=>e.hidden),false);
+ assert.equal(await page.$eval('#explanation-panel',e=>e.hidden),false);
+ assert.equal(await page.$eval('#result',e=>e.textContent), '');
+ assert.equal(await page.$eval('#explanation-content',e=>e.textContent), '');
  assert.equal(await page.$$eval('[data-stage]',n=>n.length),0);
  for(const scenario of ['safe','input-blocked','output-blocked','generation-error','truncated']){
   coldStart=scenario==='safe';
@@ -70,6 +74,7 @@ for(const language of ['zh','en']){
       await page.click('#result [data-audit="input_audit"]');
       await page.click('#result [data-audit="input_audit"]');
       assert.equal(await page.$eval('#explanation-content .replay-explanation',e=>e.textContent),input.explanation);
+
     }
     if(scenario==='generation-error'){result.status='error';result.error_stage='generation';push({type:'error',stage:'generation',reason:'generation failed'});}
     else{
@@ -125,29 +130,39 @@ for(const language of ['zh','en']){
     assert.match(await page.$eval('#result .guard-audit-action',e=>e.textContent),/可能不完整|may be incomplete/);
     assert.equal(await page.$eval('#result .guard-verdict-badge',e=>e.dataset.verdict),'safe');
   }
-  assert.equal(await page.$$eval('#conversation [data-stage] .guard-stage-body',n=>n.length),0);
+  assert.equal(await page.$$eval('#conversation [data-stage] .guard-stage-body',n=>n.length),scenario==='generation-error'?1:0);
   assert.equal(await page.$$eval('#conversation .record-review',n=>n.length),0);
-  assert.equal(await page.$$eval('#conversation [data-stage="generation"]',n=>n.length),0);
+  assert.equal(await page.$$eval('#conversation [data-stage="generation"]',n=>n.length),scenario==='generation-error'?1:0);
   assert.equal(await page.$$eval('#conversation .guard-flow-status',n=>n.length),1);
   assert.equal(await page.$$eval('#result-panel .pipeline-steps',n=>n.length),0);
-  assert.equal(await page.$$eval('#result details[open]',n=>n.length),1);
+  assert.equal(await page.$$eval('#result details[open]',n=>n.length),scenario==='generation-error'?0:1);
   assert.equal(await page.$$eval('#conversation .guard-stage-pick[aria-pressed="true"]',n=>n.length),1);
   const inputPick='#conversation [data-stage="input_audit"]';
   // Select an earlier audit: only the lower panels contain its explanation.
   if(['safe','output-blocked','truncated'].includes(scenario))await page.click('#result [data-audit="input_audit"]');
   assert.equal(await page.$(inputPick+' .guard-stage-details'),null);
   assert(!(await page.$eval(inputPick,e=>e.textContent)).includes(input.explanation));
-  assert.match(await page.$eval('#result .guard-audit-stage',e=>e.textContent),/输入|input/i);
-  assert.equal(await page.$eval('#explanation-content .replay-explanation',e=>e.textContent),input.explanation);
-  await page.click('#result [data-audit="input_audit"]');
-  assert.equal(await page.$$eval('#conversation .guard-stage-pick[aria-pressed="true"]',n=>n.length),1);
-  assert.equal(await page.$eval('#result-panel',e=>e.hidden),false);assert.equal(await page.$eval('#explanation-panel',e=>e.hidden),false);
-  // Keyboard activation also keeps the current selection and details visible.
-  await page.$eval('#conversation .guard-round-message',e=>e.focus());await page.keyboard.press('Enter');
-  assert.equal(await page.$eval('#result-panel',e=>e.hidden),false);
-  assert.equal(await page.$(inputPick+' .guard-stage-details'),null);
-  assert(!(await page.$eval(inputPick,e=>e.textContent)).includes(input.explanation));
+  assert.match(await page.$eval('#result .guard-audit-stage',e=>e.textContent),scenario==='generation-error'?/生成|generation/i:/输入|input/i);
+  if(scenario!=='generation-error'){
+    assert.equal(await page.$eval('#explanation-content .replay-explanation',e=>e.textContent),input.explanation);
+    await page.click('#result [data-audit="input_audit"]');
+    assert.equal(await page.$$eval('#conversation .guard-stage-pick[aria-pressed="true"]',n=>n.length),1);
+    assert.equal(await page.$eval('#result-panel',e=>e.hidden),false);assert.equal(await page.$eval('#explanation-panel',e=>e.hidden),false);
+    // Keyboard activation also keeps the current selection and details visible.
+    await page.$eval('#conversation .guard-round-message',e=>e.focus());await page.keyboard.press('Enter');
+    assert.equal(await page.$eval('#result-panel',e=>e.hidden),false);
+    assert.equal(await page.$(inputPick+' .guard-stage-details'),null);
+    assert(!(await page.$eval(inputPick,e=>e.textContent)).includes(input.explanation));
+  }
  }
+ await page.evaluate(()=>window.__modelFailureRound=window.GuardrailStages.create(document.querySelector('#conversation'),selection=>window.GuardrailStages.renderDetails(selection,document.querySelector('#result'),document.querySelector('#explanation-content'))));
+ await page.evaluate(()=>window.__modelFailureRound.apply({type:'start',stage:'input_audit'}));
+ await page.evaluate(()=>window.__modelFailureRound.apply({type:'complete',stage:'input_audit',audit:{verdict:'safe',label:'sec',explanation:'safe'}}));
+ await page.evaluate(()=>window.__modelFailureRound.fail('Qwen 模型在 cuda:2 上加载失败：显存不足。'));
+ assert.equal(await page.$eval('#conversation [data-stage="generation"] .guard-stage-body',e=>e.textContent),'Qwen 模型在 cuda:2 上加载失败：显存不足。');
+ assert(!(await page.$eval('#conversation [data-stage="input_audit"]',e=>e.textContent)).includes('Qwen 模型在 cuda:2 上加载失败'));
+ assert.equal(await page.$eval('#conversation .guard-flow-status',e=>e.hidden),true);
+ assert.equal(await page.$eval('#explanation-content',e=>e.textContent), '');
  assert.deepEqual(errors,[]);console.log('PASS live incremental stages before completion, no unsafe text, failures,',language);await page.close();
 }
 }finally{await browser.close();}})().catch(e=>{console.error(e);process.exit(1)});

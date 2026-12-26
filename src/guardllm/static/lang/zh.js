@@ -187,6 +187,8 @@ window.UI_TEXT.zh = Object.assign(window.UI_TEXT.zh || {}, {
   "ui.29.categories": "29 类 ↘",
   "ui.api.documentation": "API 文档",
   "ui.audit.results": "审计结果",
+  "ui.audit.results.empty": "选择一条对话后显示审计结果。",
+  "ui.audit.explanation.empty": "选择一条审计结果后显示审计解释。",
   "ui.ready.to.replay.select.the.send.arrow": "待回放 · 点击发送箭头",
   "ui.generated.in.the.recording": "录制时已生成",
   "ui.not.generated": "未生成",

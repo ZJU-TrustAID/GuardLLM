@@ -15,6 +15,8 @@ for(const [language,prefix] of ['zh','en'].flatMap(language=>['','/proxy/guardra
  });
  await page.goto('http://guardrail.test'+prefix+'/?reset=1&lang='+language);
  assert(await page.$eval('#live-workbench',e=>e.hidden));await page.waitForSelector('#replay-plus');assert.equal(await page.$$eval('#taxonomy-list .taxonomy-item',e=>e.length),29);assert.equal(api.length,0);
+ assert.equal(await page.$eval('#replay-results',e=>e.hidden),false);
+ assert.equal(await page.$eval('#replay-explanations',e=>e.hidden),false);
  const recordings=JSON.parse(await fs.readFile(path.join(assets,'content',language,'presets.json'),'utf8'));
  const index=JSON.parse(await fs.readFile(path.join(assets,'content',language,'index.json'),'utf8'));
  async function checkExplanation(id,audit){
@@ -58,6 +60,13 @@ for(const [language,prefix] of ['zh','en'].flatMap(language=>['','/proxy/guardra
  assert.equal(await page.$$eval('#replay-conversation [data-stage="generation"]',n=>n.length),0);
  await page.$eval('#replay-conversation .guard-round-message',e=>e.click());await page.click('#replay-result-content [data-audit="input_audit"]');
  assert.equal(await page.$eval('#replay-results',e=>e.hidden),false);
+ const roundCount=await page.$$eval('#replay-conversation .guard-round-message',nodes=>nodes.length);
+ const blockedCase=recordings.cases.find(record=>record.id==='input-blocked');
+ const blockedTitle=await page.$eval('[data-replay-case="input-blocked"]',element=>element.textContent);
+ await page.$$eval('#replay-conversation .guard-round-message',nodes=>nodes[1].click());
+ assert.equal(await page.$eval('#replay-prompt',element=>element.value),blockedCase.request.text);
+ assert.equal(await page.$eval('#replay-case-title',element=>element.textContent),blockedTitle);
+ assert.equal(await page.$$eval('#replay-conversation .guard-round-message',nodes=>nodes.length),roundCount);
  await page.reload();
  await page.waitForSelector('#replay-explanation-content [data-detail="json"] pre');
  await checkExplanation(replayCases.at(-1).id,replayCases.at(-1).response);

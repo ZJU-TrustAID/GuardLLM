@@ -6,13 +6,17 @@
   refresh.type = 'button';
   refresh.id = 'refresh-gpus';
   refresh.textContent = t("ui.refresh");
+  async function refreshDevices() {
+    const response = await apiFetch('api/devices', {cache:'no-store', signal:AbortSignal.timeout(35000)});
+    const devices = response.ok && await response.json();
+    if (!response.ok || !devices || !Array.isArray(devices.gpus) || devices.warning === 'probe_failed') throw new Error();
+    updateDevices(devices, true);
+    return devices;
+  }
   refresh.addEventListener('click', async () => {
     refresh.disabled = true;
     try {
-      const response = await apiFetch('api/devices', {cache:'no-store', signal:AbortSignal.timeout(35000)});
-      const devices = response.ok && await response.json();
-      if (!Array.isArray(devices.gpus) || devices.warning === 'probe_failed') throw new Error();
-      updateDevices(devices, true);
+      await refreshDevices();
       refresh.textContent = t("ui.refresh");
     } catch {
       refresh.textContent = t("ui.failed.retry.available");
@@ -340,6 +344,18 @@
   if(window.GuardrailMode?.isLive())initialize();
   window.GuardrailEnvironment = {
     setNeeds,
+    refreshDevices: async () => {
+      try {
+        await refreshDevices();
+        deviceStatus.textContent = '';
+        deviceStatus.hidden = true;
+        return true;
+      } catch {
+        deviceStatus.textContent = t('devices.refresh_failed');
+        deviceStatus.hidden = false;
+        return false;
+      }
+    },
     get generationAvailable() { return generationAvailable; },
     updateStatus: environment => {
       if (!ready || !environment) return;

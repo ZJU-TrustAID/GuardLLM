@@ -147,10 +147,30 @@ class EnvironmentSettings:
             remote = next((entry['repo'] for entry in entries if entry['source'] == 'hf'), repo)
             source_defaults[role] = {'local_path': {'source': 'local_path', 'path': local},
                                      'hf': {'source': 'hf', 'repo': remote}}
+        pending = self._pending(current, saved)
         return {'source_defaults': source_defaults, 'roles': [{'role': role, 'title': tr(TITLES[role]), 'accepts': ['local_path', 'hf'],
                            'required': True, 'default': saved['models'][role]} for role in ROLE_SECTIONS],
                 'config': saved, 'active': current, 'restart_required': False,
-                'pending': saved != current, 'apply_mode': 'next_request'}
+                'pending': pending, 'apply_mode': 'next_request'}
+
+    @staticmethod
+    def _pending(active, saved):
+        for section in ROLE_SECTIONS.values():
+            role = 'target' if section == 'qwen' else section
+            current, requested = active['models'][role], saved['models'][role]
+            if current.get('source') != requested.get('source') or current.get('path') != requested.get('path') or current.get('repo') != requested.get('repo'):
+                return True
+            current_extra = current.get('extra') or {}
+            requested_extra = requested.get('extra') or {}
+            if current_extra.get('idle_unload_minutes') != requested_extra.get('idle_unload_minutes'):
+                return True
+            requested_device = requested_extra.get('device', 'auto')
+            active_device = current_extra.get('device', 'auto')
+            if requested_device != 'auto' and requested_device != active_device:
+                return True
+        if active.get('env', {}).get('dtype', 'auto') != saved.get('env', {}).get('dtype', 'auto'):
+            return True
+        return active.get('env', {}).get('seed', 0) != saved.get('env', {}).get('seed', 0)
 
     def save(self, payload, on_idle_change=None):
         if not isinstance(payload, dict) or not isinstance(payload.get('env'), dict) or not isinstance(payload.get('models'), dict):
@@ -215,6 +235,7 @@ class EnvironmentSettings:
         keys = ('model', 'device', 'dtype')
         changed = [section for section in ROLE_SECTIONS.values()
                    if any(previous[section].get(k, 'auto') != pending[section].get(k, 'auto') for k in keys)]
+        applied = pending
         if changed:
             if factory is None:
                 raise ValueError(tr("msg.model.switching.is.not.configured.start.the.service.with.start.py"))
@@ -227,12 +248,13 @@ class EnvironmentSettings:
             resolved = resolve_devices(resolved)
             replacements = {section: factory(section, resolved) for section in changed}
             lifecycle.replace_models(replacements)
+            applied = resolved
         with self._lock:
             # A concurrent save may already have updated the live idle policy.
             for section in ROLE_SECTIONS.values():
                 pending[section]['idle_unload_minutes'] = self.active[section].get('idle_unload_minutes', 30 if section == 'guard' else 15)
-            self.active = deepcopy(pending)
-        return pending
+            self.active = deepcopy(applied)
+        return applied
 
     def local_models(self):
         found = {entry['path']: entry for entry in model_paths.local_models(model_paths.default_models_root(self.root))}

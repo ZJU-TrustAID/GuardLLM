@@ -24,6 +24,15 @@ from .model_source import require_local_model_file
 LOG = logging.getLogger(__name__)
 
 
+class ModelWorkerError(RuntimeError):
+    def __init__(self, message, *, code='model_inference_failed', role=None, device=None, stage=None):
+        super().__init__(message)
+        self.code = code
+        self.role = role
+        self.device = device
+        self.stage = stage
+
+
 class ManagedWorker:
     """Keep only configuration/metadata here; weights live in an owned process.
 
@@ -154,8 +163,13 @@ class ManagedWorker:
                 elif kind == 'result':
                     return self._result(message['result'])
                 elif kind == "error":
-                    error = ValueError if message.get("kind") == "ValueError" else RuntimeError
-                    raise error(message["message"])
+                    if message.get("kind") == "ValueError":
+                        raise ValueError(message["message"])
+                    raise ModelWorkerError(
+                        message["message"], code=message.get('code', 'model_inference_failed'),
+                        role=message.get('role', self.role), device=self.device,
+                        stage=message.get('stage'),
+                    )
                 else:
                     raise RuntimeError(tr("msg.guard.worker.protocol"))
         except Cancelled:

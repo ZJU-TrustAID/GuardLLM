@@ -203,8 +203,6 @@ function setBusy(value) {
   if(value)closeExamples();
 }
 function showStageSelection(selection) {
-  $('result-panel').hidden=!selection;
-  $('explanation-panel').hidden=!selection;
   if(!selection)return;
   window.GuardrailStages.renderDetails(selection,$('result'),$('explanation-content'));
 }
@@ -259,6 +257,22 @@ async function waitForAuditJob(jobId, onEvent, task=null) {
 
 function endCurrentRequest(task){
   if(activeRequest===task){activeRequest=null;activeRound=null;setBusy(false);refreshStatus();}
+}
+
+async function refreshDevicesAfterModelError(body) {
+  const codes = new Set(['cuda_oom', 'cuda_unavailable', 'mps_unavailable', 'model_load_timeout', 'device_invalid']);
+  if (!codes.has(body?.code)) return;
+  await window.GuardrailEnvironment?.refreshDevices?.();
+}
+
+function isModelError(error) {
+  return new Set(['cuda_oom', 'cuda_unavailable', 'mps_unavailable', 'model_load_timeout', 'device_invalid', 'model_files_missing', 'model_inference_failed']).has(error?.code);
+}
+
+function renderModelError(reply, body) {
+  if (!body?.code) return false;
+  reply.fail(body.detail || t('ui.request.failed.check.the.backend.service'), body.stage);
+  return true;
 }
 
 async function cancelCurrentRequest() {
@@ -351,8 +365,16 @@ $('check-form').addEventListener('submit', async (event) => {
     }else task.serverDone=true;
     if(task.cancelled)return;
     if(!ok){
-      if(body.partial_result){await finishConversation(reply,body.partial_result);hasPartial=true;}
-      throw new Error(typeof body.detail==='string'?body.detail:t('ui.invalid.request.parameters.check.the.input.length.and.settings'));
+      if(body.partial_result){
+        await finishConversation(reply,body.partial_result);
+        hasPartial=true;
+        renderModelError(reply, body);
+      }
+      await refreshDevicesAfterModelError(body);
+      renderModelError(reply, body);
+      const failure=new Error(typeof body.detail==='string'?body.detail:t('ui.invalid.request.parameters.check.the.input.length.and.settings'));
+      failure.code=body?.code;failure.role=body?.role;failure.device=body?.device;
+      throw failure;
     }
     await finishConversation(reply,body);
   }catch(error){
@@ -361,7 +383,8 @@ $('check-form').addEventListener('submit', async (event) => {
     if(task.posted&&!task.serverDone)task.awaitingConfirmation=true;
     if(!task.cancelled){
       if(!hasPartial)task.reply?.fail(error.message);
-      $('error').textContent=error.message||t('ui.request.failed.check.the.backend.service');$('error').hidden=false;
+      if(isModelError(error)) $('error').hidden=true;
+      else {$('error').textContent=error.message||t('ui.request.failed.check.the.backend.service');$('error').hidden=false;}
     }else if(task.serverDone&&error.name!=='AbortError'){
       $('error').textContent=error.message;$('error').hidden=false;
     }else if(task.awaitingConfirmation){

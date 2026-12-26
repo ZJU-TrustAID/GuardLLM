@@ -20,7 +20,7 @@ from urllib.parse import urlsplit, parse_qs
 from .generation import DEFAULT_QWEN_MODEL, DEFAULT_TARGET_MODEL, LocalQwen, ManagedQwen
 from .model import DEFAULT_MODEL, XGuard
 from .model_source import MissingModelFile
-from .guard_process import ManagedXGuard
+from .guard_process import ManagedXGuard, ModelWorkerError
 from .pipeline import GuardedChat, PipelineError
 from . import __version__
 from .lifecycle import ModelLifecycle, idle_minutes
@@ -35,6 +35,21 @@ STATIC = Path(__file__).parent / "static"
 MAX_BODY_BYTES = 120_000
 REPO_ROOT = next((parent for parent in Path(__file__).resolve().parents if (parent / "versions.json").is_file()), Path(__file__).resolve().parents[3])
 UPDATE_SCRIPT = REPO_ROOT / "scripts" / "one_click_update.py"
+
+
+def _worker_error_response(error: ModelWorkerError, stage=None) -> dict:
+    role = 'Qwen' if error.role == 'qwen' else 'XGuard'
+    device = error.device or '当前设备'
+    messages = {
+        'cuda_oom': tr('msg.model.cuda.oom', p0=role, p1=device),
+        'cuda_unavailable': tr('msg.model.cuda.unavailable', p0=role, p1=device),
+        'mps_unavailable': tr('msg.model.mps.unavailable', p0=role),
+        'model_files_missing': tr('msg.model.files.missing', p0=role, p1=error),
+        'model_load_timeout': tr('msg.model.load.timeout', p0=role),
+        'model_inference_failed': tr('msg.model.inference.failed', p0=role),
+    }
+    return {'code': error.code, 'role': error.role, 'stage': error.stage or stage or ('generation' if error.role == 'qwen' else 'input_audit'), 'device': error.device,
+            'detail': messages.get(error.code, str(error))}
 
 
 def _run_one_click_update(component: str, install_id: str) -> dict:
@@ -165,7 +180,14 @@ def make_server(guard: XGuard, host="127.0.0.1", port=8766, *, generator=None, t
         except Cancelled:
             raise
         except PipelineError as exc:
+            if isinstance(exc.__cause__, ModelWorkerError):
+                response = _worker_error_response(exc.__cause__, 'generation')
+                response['partial_result'] = exc.partial_result
+                return 503, response
             return 503, {"detail": str(exc), "partial_result": exc.partial_result}
+        except ModelWorkerError as exc:
+            LOG.warning("Model worker error: role=%s code=%s device=%s", exc.role, exc.code, exc.device)
+            return 503, _worker_error_response(exc, 'input_audit')
         except BlockingIOError as exc:
             return 409, {"detail": str(exc)}
         except (ValueError, MissingModelFile) as exc:

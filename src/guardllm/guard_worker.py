@@ -18,6 +18,8 @@ from .model_paths import ModelLoadProgress
 def serve(channel, factory=XGuard):
     commands = queue.Queue()
     send_lock = threading.Lock()
+    model = None
+    generation = False
 
     def send(message):
         with send_lock:
@@ -80,7 +82,24 @@ def serve(channel, factory=XGuard):
                 send({"type": "result", "result": result.to_dict()})
     except Exception as exc:
         logging.exception("Model worker failed")
-        send({"type": "error", "kind": type(exc).__name__, "message": str(exc)})
+        text = str(exc)
+        lowered = text.lower()
+        if type(exc).__name__ in {'OutOfMemoryError', 'CUDAOutOfMemoryError'} or 'out of memory' in lowered:
+            code = 'cuda_oom'
+        elif 'mps' in lowered and ('unavailable' in lowered or 'not support' in lowered or 'not built' in lowered):
+            code = 'mps_unavailable'
+        elif 'cuda' in lowered and ('driver' in lowered or 'not available' in lowered or 'no nvidia' in lowered):
+            code = 'cuda_unavailable'
+        elif isinstance(exc, TimeoutError) or 'timed out' in lowered or 'timeout' in lowered:
+            code = 'model_load_timeout'
+        elif isinstance(exc, FileNotFoundError) or 'config.json' in lowered or 'tokenizer' in lowered and 'missing' in lowered:
+            code = 'model_files_missing'
+        else:
+            code = 'model_inference_failed'
+        role = 'qwen' if generation else 'guard'
+        send({"type": "error", "kind": type(exc).__name__, "code": code,
+              "role": role, "device": getattr(model, 'device', None),
+              "stage": 'generation' if role == 'qwen' else 'input_audit', "message": text})
 
 
 def main():
