@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 license = { file = "LICENSE" }
 name = "guardllm"
-version = "1.0.4"
+version = "1.0.0"
 description = "Inspectable YuFeng-XGuard input and output safety checks with a local web UI"
 requires-python = ">=3.10"
 dependencies = ["PyYAML>=6"]
